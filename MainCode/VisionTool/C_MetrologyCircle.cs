@@ -667,7 +667,7 @@ namespace VisionTool
             }
         }
 
-        public void ShowUIRusult(HWindow_Final hWnd)
+        public void ShowUiResult(HWindow_Final hWnd)
         {
             try
             {

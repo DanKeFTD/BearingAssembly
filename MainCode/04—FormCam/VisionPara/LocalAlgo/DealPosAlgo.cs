@@ -143,7 +143,7 @@ namespace AttachMachine
             //模板显示
             ShapeModel.ShowUIRusult(hWnd);
             //卡尺显示
-            MetroCircle.ShowUIRusult(hWnd);
+            MetroCircle.ShowUiResult(hWnd);
             int rowSpacing = 0;
             int startY = 0;
             int startX = 50;
@@ -373,7 +373,7 @@ namespace AttachMachine
             //模板显示
             ShapeModel.ShowUIRusult(hWnd);
             //卡尺显示
-            MetroCircle.ShowUIRusult(hWnd);
+            MetroCircle.ShowUiResult(hWnd);
             int rowSpacing = 0;
             int startY = 0;
             int startX = 50;
@@ -603,7 +603,7 @@ namespace AttachMachine
             //模板显示
             ShapeModel.ShowUIRusult(hWnd);
             //卡尺显示
-            MetroCircle.ShowUIRusult(hWnd);
+            MetroCircle.ShowUiResult(hWnd);
             int rowSpacing = 0;
             int startY = 0;
             int startX = 50;
@@ -833,7 +833,7 @@ namespace AttachMachine
             //模板显示
             ShapeModel.ShowUIRusult(hWnd);
             //卡尺显示
-            MetroCircle.ShowUIRusult(hWnd);
+            MetroCircle.ShowUiResult(hWnd);
             int rowSpacing = 0;
             int startY = 0;
             int startX = 50;
