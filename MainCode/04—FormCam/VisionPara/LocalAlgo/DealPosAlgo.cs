@@ -218,20 +218,20 @@ namespace AttachMachine
         {
             try
             {
-                string CheckPath = ProPath + "\\" + StrFuncName + "\\" + CheckName;
+                string checkPath = ProPath + "\\" + StrFuncName + "\\" + CheckName;
                 bool ret = true;
                 ReadResult = "";
-                if (!PreAlgo.ReadPara(CheckPath, ref ReadResult)) ret = false;
-                if (!ShapeModel.ReadPara(CheckPath, ref ReadResult)) ret = false;
-                if (!MetroCircle.ReadPara(CheckPath, ref ReadResult)) ret = false;
-                if (!CamPara.ReadPara(CheckPath, ref ReadResult)) ret = false;
+                if (!PreAlgo.ReadPara(checkPath, ref ReadResult)) ret = false;
+                if (!ShapeModel.ReadPara(checkPath, ref ReadResult)) ret = false;
+                if (!MetroCircle.ReadPara(checkPath, ref ReadResult)) ret = false;
+                if (!CamPara.ReadPara(checkPath, ref ReadResult)) ret = false;
 
-                if (!OtherPara.ReadPara(CheckPath, ref ReadResult)) ret = false;
-                if (!OtherPara.ShapeModel2.ReadPara(CheckPath, ref ReadResult)) ret = false;
-                if (!OtherPara.NccMark.ReadPara(CheckPath, ref ReadResult)) ret = false;
-                if (!OtherPara.MetroLine.ReadPara(CheckPath)) ret = false;
-                if (!ImageDataCheck.ReadPara(CheckPath)) ret = false;
-                if (!BlobCheck.ReadPara(CheckPath)) ret = false;
+                if (!OtherPara.ReadPara(checkPath, ref ReadResult)) ret = false;
+                if (!OtherPara.ShapeModel2.ReadPara(checkPath, ref ReadResult)) ret = false;
+                if (!OtherPara.NccMark.ReadPara(checkPath, ref ReadResult)) ret = false;
+                if (!OtherPara.MetroLine.ReadPara(checkPath)) ret = false;
+                if (!ImageDataCheck.ReadPara(checkPath)) ret = false;
+                if (!BlobCheck.ReadPara(checkPath)) ret = false;
 
                 return ret;
             }
