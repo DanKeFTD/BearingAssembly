@@ -1,0 +1,288 @@
+﻿using System;
+using MotionCardDll.YK;
+
+namespace AttachMachine
+{
+    // ============================================================================================
+    //  针头自动清洗 —— 通用流程的"两个参数"定义
+    //  ============================================================================================
+    //  设计目的：A3（左下层涂脂）、A6（左上层涂脂）、B6（右点胶）三个工位的擦针机构
+    //  机械结构完全相同（X/Y/Z + 擦洗块气缸 + 换面 R 轴 + 出胶输出），
+    //  因此只写一个流程函数，三个工位各持有一份"步骤对象 + 参数对象"即可复用：
+    //
+    //      Logic_NeedleClean(g_A3NeedleCleanStep, A3NeedleCleanPara)
+    //      Logic_NeedleClean(g_A6NeedleCleanStep, A6NeedleCleanPara)
+    //      Logic_NeedleClean(g_B6NeedleCleanStep, B6NeedleCleanPara)
+    //
+    //  两个参数的分工（不要混用）：
+    //    1) NeedleCleanStepObj —— 步骤对象：本工位这台状态机自己的运行状态（步骤号/计数/结果/定时器）
+    //    2) NeedleCleanPara    —— 参数对象：这台工位的 IO 点位 + 机械位置 + 工艺参数（不含任何运行状态）
+    //  同一份参数对象可以被多次调用复用；步骤对象必须每个工位一份，绝不能共用。
+    // ============================================================================================
+
+    #region ================= 工位标识（决定位置参数取自哪个工位的示教值） =================
+
+    /// <summary>擦针机构所属工位。</summary>
+    public enum NeedleCleanStation
+    {
+        None = 0,
+        A3 = 3,     // A3 左下层涂脂针（左下层涂脂 X/Y/Z + 左下层擦脂R）
+        A6 = 6,     // A6 左上层涂脂针（左上层涂脂 X/Y/Z + 左上层擦脂R）
+        B6 = 16,    // B6 右点胶针  （右点胶 X/Y/Z + 右擦胶R）
+    }
+
+    #endregion
+
+    #region ================= 步骤枚举 =================
+
+    /// <summary>
+    /// 针头清洗步骤机。与工位步骤机同风格：StepWait = 空闲，Step0 = 入口，Step50+ = 异常收尾。
+    /// </summary>
+    public enum NeedleCleanStep
+    {
+        StepWait = -1,  // 空闲（未启动 / 已完成）
+        Step0 = 0,      // 入口：刷新位置参数、前置安全、计数策略判断
+        Step1,          // Z 抬到安全高度（离开擦洗块）
+        Step2,          // 等 Z 抬起到位
+        Step3,          // X/Y 到清洗位上方
+        Step4,          // 等 X/Y 到位
+        Step5,          // 擦洗块气缸伸出
+        Step6,          // 等气缸伸出到位
+        Step7,          // Z 下降到清洗位（针头插入擦洗块）
+        Step8,          // 等 Z 到位，进入往复擦洗
+        Step9,          // 换布面：R 轴转一个角度
+        Step10,         // 等 R 到位 → Y 去程
+        Step11,         // 等 Y 去程到位 → Y 回程
+        Step12,         // 等 Y 回程到位 → 计数（未够次数回 Step9）
+        Step13,         // Y 回清洗中心
+        Step14,         // 等 Y 到位 → Z 抬到安全高度
+        Step15,         // 等 Z 抬起 + 残胶滴落延时
+        Step16,         // 擦洗块气缸缩回
+        Step17,         // 等气缸缩回到位
+        Step20,         // 正常结束：写结果，回 StepWait
+        Step50,         // 异常收尾：关出胶 + 气缸缩回 + Z 抬起
+        Step51,         // 等 Z 抬起（有上限），回 StepWait 并返回 DoneNG
+    }
+
+    /// <summary>流程函数的返回值 —— 调用方（工位状态机）靠它推进自己的步骤。</summary>
+    public enum NeedleCleanResult
+    {
+        Wait = 0,   // 未启动（步骤对象在 StepWait）
+        Running,    // 执行中，本拍不要做别的动作
+        DoneOK,     // 本次清洗完成且正常 → 工位继续后续步骤
+        DoneNG,     // 本次清洗异常结束（报警已发）→ 工位按 NG 处理
+        Skip,       // 按"每 N 个产品洗一次"策略，本次不洗 → 工位直接继续
+    }
+
+    #endregion
+
+    #region ================= 参数一：步骤对象（每个工位一份，保存运行状态） =================
+
+    /// <summary>
+    /// 针头清洗的步骤对象。只装"运行状态"，不装任何 IO / 位置参数。
+    /// 用法：进入清洗前 Start() 一次，之后每拍把本对象传给 Logic_NeedleClean()。
+    /// </summary>
+    public class NeedleCleanStepObj
+    {
+        public string Name = "";                                        // 用于日志/调试，如 "A3擦针"
+
+        public NeedleCleanStep Step = NeedleCleanStep.StepWait;         // 当前步骤
+        public int WipeLoop = 0;                                        // 已完成的往复次数（去+回算一次）
+        public int Dir = 1;                                             // Y 擦洗方向 +1 / -1
+        public int RequestCount = 0;                                    // 累计"申请清洗"次数（配合 CleanEveryN）
+        public bool Result = false;                                     // 上一次清洗结果
+        public string ErrorMsg = "";                                    // 上一次异常原因
+
+        /// <summary>
+        /// 手动调试模式：由"针头清洗参数"界面的【一键清洗】置 true，结束时自动清 false。
+        /// 该模式下：
+        ///   1) 不因整机停止标志（Logic.MachineStopFlag，清料后可能残留为 true）中断流程；
+        ///   2) 不受 CleanEveryN"每 N 次洗一次"策略限制，按一次就一定洗一次；
+        ///   3) 自动运行中不允许启动（由界面负责拦截）。
+        /// </summary>
+        public bool ManualMode = false;
+
+        // 两个定时器：StepTimer = 单步超时；ActionTimer = 动作间小延时（气缸/到位稳定/滴落）
+        public TimeDelay StepTimer = new TimeDelay();
+        public TimeDelay ActionTimer = new TimeDelay();
+
+        public NeedleCleanStepObj()
+        {
+        }
+
+        public NeedleCleanStepObj(string name)
+        {
+            Name = name;
+        }
+
+        /// <summary>空闲时启动一次（已在运行则忽略，可安全重复调用）。</summary>
+        public void Start()
+        {
+            if (Step == NeedleCleanStep.StepWait)
+                Enter(NeedleCleanStep.Step0);
+        }
+
+        /// <summary>切步骤：同时复位两个定时器（所有步骤跳转都必须走这里）。</summary>
+        public void Enter(NeedleCleanStep next)
+        {
+            Step = next;
+            StepTimer.ReSet();
+            ActionTimer.ReSet();
+        }
+
+        /// <summary>复位（急停 / 回零 / 清料时调用）。</summary>
+        public void Reset()
+        {
+            Enter(NeedleCleanStep.StepWait);
+            WipeLoop = 0;
+            Dir = 1;
+            Result = false;
+            ErrorMsg = "";
+            RequestCount = 0;
+        }
+
+        /// <summary>是否正在清洗中（工位状态机可据此判断"本拍是否被清洗占用"）。</summary>
+        public bool Busy
+        {
+            get { return Step != NeedleCleanStep.StepWait; }
+        }
+    }
+
+    #endregion
+
+    #region ================= 参数二：参数对象（IO + 机械位置 + 工艺参数） =================
+
+    /// <summary>
+    /// 针头清洗参数对象：把一台擦针机构"是什么、在哪、怎么动"全部描述清楚。
+    /// 三个工位各由 CreateA3() / CreateA6() / CreateB6() 生成，流程函数完全不关心是哪个工位。
+    /// </summary>
+    public class NeedleCleanPara
+    {
+        //-----------------------------------------------------------------------------------
+        // 1. 标识
+        //-----------------------------------------------------------------------------------
+        public string Name = "针头清洗";
+        public NeedleCleanStation Station = NeedleCleanStation.None;
+
+        //-----------------------------------------------------------------------------------
+        // 2. 机械轴（针头所在的三轴 + 擦洗换面 R 轴）
+        //-----------------------------------------------------------------------------------
+        public YKAxis AxisX;        // 针头横向定位轴
+        public YKAxis AxisY;        // 针头纵向（擦洗往复）轴
+        public YKAxis AxisZ;        // 针头升降轴（下降 = 插入擦洗块）
+        public YKAxis AxisR;        // 擦洗布换面轴，可为 null（机构没有换面轴）
+
+        //-----------------------------------------------------------------------------------
+        // 3. IO
+        //-----------------------------------------------------------------------------------
+        public DoubleOutPutCylOpe WipeCyl;      // 擦洗块气缸：伸出 = 擦洗块进到针头正下方；缩回 = 让开
+        public YKOutput OutDispenseStart;       // 涂脂/点胶开始输出（清洗全过程强制关闭，防漏胶）
+        public YKInput InWipeIndex;             // 擦洗计长/计数信号（可为 null，仅作提示与追溯）
+        public bool UseCylSensor = true;        // 气缸是否带磁性开关；false = 只按 CylWaitS 延时判断
+
+        //-----------------------------------------------------------------------------------
+        // 4. 位置参数（mm；Step0 里由 RefreshPos() 从工位示教参数刷新，保持单一数据源）
+        //-----------------------------------------------------------------------------------
+        public double SafeZ = 0;        // 安全高度：针头完全离开擦洗块的 Z
+        public double CleanX = 0;       // 清洗位 X（擦洗块中心）
+        public double CleanY = 0;       // 清洗位 Y（擦洗块中心）
+        public double CleanZ = 0;       // 清洗位 Z（针头插入擦洗块的深度）
+        public double WipeSpanY = 3;    // 擦洗往复幅度：Y 在 CleanY ± WipeSpanY 之间往返
+        public double SwapAngleR = 0;   // 每次往复换布角度（度）；0 = 机构没有换面轴
+
+        //-----------------------------------------------------------------------------------
+        // 5. 工艺参数
+        //-----------------------------------------------------------------------------------
+        public int WipeTimes = 3;           // 往复次数（1 次 = 去 + 回）
+        public double CylWaitS = 0.3;       // 气缸动作后等待稳定时间（秒）
+        public double InPosWaitS = 0.1;     // 轴到位后等待稳定时间（秒）
+        public double DropWaitS = 0.2;      // 针头抬起后残胶滴落等待（秒）
+        public double StepTimeoutS = 15;    // 单步超时（秒）
+        public int CleanEveryN = 1;         // 每 N 次申请清洗，实际洗 1 次（1 = 每次申请都洗）
+        public bool CheckPosTaught = true;  // true = CleanX/Y/Z 全为 0 视为未示教，拒绝动作（防撞针）
+
+        //-----------------------------------------------------------------------------------
+        // 位置刷新：把"工位示教参数"里的清洗坐标取过来
+        // 这一步保证：在参数界面改了清洗位置，流程立刻生效，不会用到旧值
+        //-----------------------------------------------------------------------------------
+        public void RefreshPos()
+        {
+            switch (Station)
+            {
+                case NeedleCleanStation.A3:
+                    SafeZ = AStaionPos.A3Glue.WaitZ;          // A3 的 Z 以 0 为最高位（见 HomeA3）
+                    CleanX = AStaionPos.A3Glue.CleanNeedleX;
+                    CleanY = AStaionPos.A3Glue.CleanNeedleY;
+                    CleanZ = AStaionPos.A3Glue.CleanNeedleZ;
+                    break;
+
+                case NeedleCleanStation.A6:
+                    SafeZ = AStaionPos.A6Grease.WaitZ;
+                    CleanX = AStaionPos.A6Grease.CleanNeedleX;
+                    CleanY = AStaionPos.A6Grease.CleanNeedleY;
+                    CleanZ = AStaionPos.A6Grease.CleanNeedleZ;
+                    break;
+
+                case NeedleCleanStation.B6:
+                    SafeZ = BStaionPos.B6Grease.WaitZ;
+                    CleanX = BStaionPos.B6Grease.CleanNeedleX;
+                    CleanY = BStaionPos.B6Grease.CleanNeedleY;
+                    CleanZ = BStaionPos.B6Grease.CleanNeedleZ;
+                    break;
+            }
+        }
+
+        //-----------------------------------------------------------------------------------
+        // 三个工位的参数对象工厂（轴 / 气缸 / IO 全部在这里绑定，流程函数里没有一处工位判断）
+        //-----------------------------------------------------------------------------------
+        public static NeedleCleanPara CreateA3()
+        {
+            NeedleCleanPara p = new NeedleCleanPara();
+            p.Name = "A3下层涂脂针清洗";
+            p.Station = NeedleCleanStation.A3;
+            p.AxisX = MainData.LeftDownGreaseX;
+            p.AxisY = MainData.LeftDownGreaseY;
+            p.AxisZ = MainData.LeftDownGreaseZ;
+            p.AxisR = MainData.LeftDownWipeR;
+            p.WipeCyl = MainData.DCyl_左下层擦脂;
+            p.OutDispenseStart = MainData.Output_左下层涂脂开始;
+            p.InWipeIndex = MainData.Input_左下层擦脂计长;
+            p.RefreshPos();
+            return p;
+        }
+
+        public static NeedleCleanPara CreateA6()
+        {
+            NeedleCleanPara p = new NeedleCleanPara();
+            p.Name = "A6上层涂脂针清洗";
+            p.Station = NeedleCleanStation.A6;
+            p.AxisX = MainData.LeftUpGreaseX;
+            p.AxisY = MainData.LeftUpGreaseY;
+            p.AxisZ = MainData.LeftUpGreaseZ;
+            p.AxisR = MainData.LeftUpWipeR;
+            p.WipeCyl = MainData.DCyl_左上层擦脂;
+            p.OutDispenseStart = MainData.Output_左上层涂脂开始;
+            p.InWipeIndex = MainData.Input_左上层擦脂计长;
+            p.RefreshPos();
+            return p;
+        }
+
+        public static NeedleCleanPara CreateB6()
+        {
+            NeedleCleanPara p = new NeedleCleanPara();
+            p.Name = "B6点胶针清洗";
+            p.Station = NeedleCleanStation.B6;
+            p.AxisX = MainData.RightGlueX;
+            p.AxisY = MainData.RightGlueY;
+            p.AxisZ = MainData.RightGlueZ;
+            p.AxisR = MainData.RightWipeR;
+            p.WipeCyl = MainData.DCyl_右擦胶;
+            p.OutDispenseStart = MainData.Output_右点胶开始;
+            p.InWipeIndex = MainData.Input_右擦胶计长;
+            p.RefreshPos();
+            return p;
+        }
+    }
+
+    #endregion
+}

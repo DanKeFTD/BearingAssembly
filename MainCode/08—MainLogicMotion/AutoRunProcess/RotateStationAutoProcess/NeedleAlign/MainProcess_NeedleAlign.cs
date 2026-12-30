@@ -1,0 +1,2408 @@
+﻿using MotionCardDll.YK;
+using System;
+
+namespace AttachMachine
+{
+    public static partial class MainProcess
+    {
+        // ============================================================================================
+        //  针头自动对针流程（XY 对中 + Z 找针尖）
+        // ============================================================================================
+        //  三个函数除了"用哪组轴 / 哪两路光纤 / 哪个工位的示教值"之外，步骤完全一样：
+        //      ① Z 抬到安全高度 → ② XY 先走到对针位置 → ③ Z 降到对针下降位
+        //      → ④ X 方向找中心（粗扫 → 二分 → 归中）→ ⑤ Y 方向找中心
+        //  【2026-12-27 修改：X/Y 找中心的边界精化恢复“二分法”】
+        //      粗扫找到连续“挡住”的一段（RunStart..RunEnd）后，左右两条边界各做一次二分：
+        //        · 左边界区间 [遮挡段前一个采样点, 遮挡段第一个采样点]（左外不挡、内挡）；
+        //        · 右边界区间 [遮挡段最后一个采样点, 遮挡段后一个采样点]（内挡、右外不挡）；
+        //      每次取区间中点 RefMid 过去读光纤：中点不挡 → 不挡端收进来（RefA）；中点亮/挡 → 挡端收进来（RefB）；
+        //      区间宽 ≤ FineStep 或次数到 RefineMaxIter 时收敛，取 (RefA+RefB)/2 当边界；
+        //      左边界完后切右边界（RefineEdge=1），右边界完后取 (NegEdge+PosEdge)/2 当中心。
+        //      步骤号：Step15/16/17（Y 为 Step30/31/32）跑二分；
+        //      【2026-12-24 修改（小步找边界）原文（已停用，代码注释保留在各自 case 内）】
+        //      粗扫找到连续“挡住”的一段后，从这段的起点向左、终点向右按 FineStep 小步走，
+        //      走到第一次“不挡”为止；最后一个“挡”点和这个“不挡”点的中点就是边界。
+        //      步骤号沿用旧编号：Step15/16（Y 为 Step30/31）做小步精化，Step17/32 不再使用，
+        //      二分法旧代码在各自 case 内注释保留。
+        //
+        //      → ⑥ 中心之后向上抬 Z 找针尖（两路光纤都脱离的那一点就是针尖 Z）
+        //      → ⑦ Z 抬回安全高度 → ⑧ 算基准/偏差并落盘
+        //
+        //  安全设计（三条函数各自都带）：
+        //    · 对针位置 X/Y 全为 0 判为未示教，直接报警退出，绝不动作；
+        //    · 对针下降位 Z 必须比安全高度低至少 0.5mm（Z 向上增大、向下为负：安全Z - 下降Z < 0.5 判未示教），拒绝下降；
+        //    · 找针尖时上抬行程受 MaxProbeDistance 限制，抬到位还不脱离就报 NG，不会一直往上顶；
+        //    · 每一步都有单步超时（默认 15s），超时 → 报警 + 异常收尾（抬 Z）；
+        //    · 整机暂停时原地保持且不计超时；整机停止走异常收尾（手动模式下不受整机停止标志影响）。
+        //
+        //  【2026-12-29 修改：入口不再按“有无信号”判 NG；X / Y 搜索互为兜底】
+        //      针头变细后初始位置经常两路光纤都碰不到信号，Step6 不再因 AllOff 判 NG，改为在搜索范围内找针：
+        //        · 先搜 X（StartX±XSearchRange 粗扫 + 二分）→ 找到则 X 归中（Step19 记 XCentered）→ 进 Y 搜索；
+        //        · X 搜不到 → Step14 转 Step24（X 先回标称位 StartX 停稳）→ 进 Y 搜索（Step25）；
+        //          Y 找到并归中（Step34 记 YCentered）后，若 XCentered=false 会回 Step10 在 X 搜索范围重扫 X；
+        //          X 归中（Step19）时若 YCentered 已为 true，直接进 Step35 抬 Z 找针尖；
+        //        · X 没找到、Y 也没找到 → 判 NG（提示两个方向搜索范围内都无信号）。
+        //  【2026-12-29 修改：按用户要求用 #region 把每个工位的流程分成 入口 / X 搜索 / Y 搜索 / Z 搜索 / 收尾 五段（只加预处理分区，逻辑代码未动）】
+        //  结果怎么拿（界面 / 以后的工位状态机都读这几个）：
+        //      g_A3NeedleAlign.ResultCode      Wait / Running / DoneOK / DoneNG
+        //      g_A3NeedleAlign.Result / ErrorMsg
+        //      g_A3NeedleAlign.NeedleX/Y/Z     本次针尖基准（mm）
+        //      g_A3NeedleAlign.BaselineX/Y/Z   上一次保存的基准
+        //      g_A3NeedleAlign.OffsetX/Y/Z     本次 - 基准（第一次对针时全 0）
+        //      g_A3NeedleAlign.OutOfTolerance  偏差是否超阈值（只提示，不中断）
+        //  （A6 / B6 把 g_A3 换成 g_A6 / g_B6）
+        // ============================================================================================
+
+        #region ================= A3 左下层涂脂针 =================
+
+        /// <summary>A3 左下层涂脂针对针 —— 步骤变量（StepWait = 空闲）</summary>
+        public static NeedleAlignStep g_AutoA3NeedleAlignStep = NeedleAlignStep.StepWait;
+
+        /// <summary>A3 对针的运行状态（扫描缓存 / 本次结果 / 基准值）</summary>
+        public static NeedleAlignState g_A3NeedleAlign = new NeedleAlignState("A3对针");
+
+        private static NeedleAlignPara _a3NeedleAlignPara = null;
+
+        /// <summary>A3 对针工艺参数（懒加载，避免静态初始化顺序问题）</summary>
+        public static NeedleAlignPara A3NeedleAlignPara
+        {
+            get
+            {
+                if (_a3NeedleAlignPara == null) _a3NeedleAlignPara = NeedleAlignPara.CreateA3();
+                return _a3NeedleAlignPara;
+            }
+        }
+
+        //------------------------------------------------------------------------------ 本工位的轴 / 光纤 / 示教位置
+        //  与 Logic_AutoA3Glue 同一口径：直接引用 MainData 与 AStaionPos，参数只有一处来源。
+        private static double A3SafeZ { get { return AStaionPos.A3Glue.WaitZ; } }            // 安全高度（等待 Z）
+        //===== 2026-12-28 修改：A3StartX 改读对针参数对象（NeedlePara.ini [Align_A3]），工位类里 CalbNeedle* 已删除（旧行保留在下面注释里）=====
+        //private static double A3StartX { get { return AStaionPos.A3Glue.CalbNeedleX; } }     // 对针位置 X
+        private static double A3StartX { get { return A3NeedleAlignPara.CalbNeedleX; } }     // 对针位置 X
+        //===== 2026-12-28 修改：A3StartY 改读对针参数对象（NeedlePara.ini [Align_A3]），工位类里 CalbNeedle* 已删除（旧行保留在下面注释里）=====
+        //private static double A3StartY { get { return AStaionPos.A3Glue.CalbNeedleY; } }     // 对针位置 Y
+        private static double A3StartY { get { return A3NeedleAlignPara.CalbNeedleY; } }     // 对针位置 Y
+        //===== 2026-12-28 修改：A3DropZ 改读对针参数对象（NeedlePara.ini [Align_A3]），工位类里 CalbNeedle* 已删除（旧行保留在下面注释里）=====
+        //private static double A3DropZ { get { return AStaionPos.A3Glue.CalbNeedleZ; } }      // 对针下降位 Z
+        private static double A3DropZ { get { return A3NeedleAlignPara.CalbNeedleZ; } }      // 对针下降位 Z
+
+        /// <summary>X 对针光纤：true = 针挡住光（SensorReverse 处理常闭型光纤）</summary>
+        private static bool A3SensorX
+        {
+            get
+            {
+                return MainData.Input_左下层擦脂X对针 != null
+                       && (MainData.Input_左下层擦脂X对针.Value != A3NeedleAlignPara.SensorReverse);
+            }
+        }
+
+        /// <summary>Y 对针光纤：true = 针挡住光</summary>
+        private static bool A3SensorY
+        {
+            get
+            {
+                return MainData.Input_左下层擦脂Y对针 != null
+                       && (MainData.Input_左下层擦脂Y对针.Value != A3NeedleAlignPara.SensorReverse);
+            }
+        }
+
+        /// <summary>两路光纤都压住针（对中前必须是这个状态，否则说明 Z 没降够 / 针不在工装内）</summary>
+        private static bool A3AllOn { get { return A3SensorX && A3SensorY; } }
+
+        /// <summary>两路光纤都脱离（找针尖时以这个状态作为"针尖已到光路以上"）</summary>
+        private static bool A3AllOff { get { return !A3SensorX && !A3SensorY; } }
+
+        /// <summary>
+        /// A3 左下层涂脂针 —— 自动对针。每个扫描周期调一次（非阻塞），步骤见 g_AutoA3NeedleAlignStep。
+        /// </summary>
+        public static void Logic_AutoA3NeedleAlign()
+        {
+            NeedleAlignPara p = A3NeedleAlignPara;      // 工艺参数（搜索范围/步距/超时/阈值）
+            NeedleAlignState s = g_A3NeedleAlign;       // 运行状态（扫描缓存/结果/基准）
+
+            //------------------------------------------------------------------ 整机暂停：原地保持
+            if (Logic.MachinePauseFlag)
+            {
+                s.StepTimer.ReSet();                    // 暂停期间不计超时，避免恢复后误报警
+                return;
+            }
+
+            //------------------------------------------------------------------ 整机停止：走异常收尾
+            if (!s.ManualMode && Logic.MachineStopFlag && g_AutoA3NeedleAlignStep != NeedleAlignStep.StepWait)
+            {
+                s.ErrorMsg = p.Name + " 整机停止，流程中断";
+                AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step60);
+            }
+
+            //------------------------------------------------------------------ 单步超时监控
+            if (g_AutoA3NeedleAlignStep != NeedleAlignStep.StepWait
+                && g_AutoA3NeedleAlignStep != NeedleAlignStep.Step50
+                && g_AutoA3NeedleAlignStep != NeedleAlignStep.Step60
+                && g_AutoA3NeedleAlignStep != NeedleAlignStep.Step61
+                && s.StepTimer.DelayS(p.StepTimeoutS))
+            {
+                AlignFail(ref g_AutoA3NeedleAlignStep, s, p.Name,
+                    "超时：卡在 " + (int)g_AutoA3NeedleAlignStep + " 步（>" + p.StepTimeoutS.ToString("0.#") + "s）");
+            }
+
+            switch (g_AutoA3NeedleAlignStep)
+            {
+                #region ---------- 入口：安全检查 → Z 抬到安全高度 → XY 到对针位 → Z 降到对针位（Step0~6）----------
+                //========================================================== 空闲
+                case NeedleAlignStep.StepWait:
+                    return;
+
+                //========================================================== 入口：参数 + 安全检查
+                case NeedleAlignStep.Step0:
+                    {
+                        s.StartX = A3StartX;
+                        s.StartY = A3StartY;
+                        s.DropZTarget = A3DropZ;
+
+                        // 2) 未示教保护：对针位置 X/Y 全 0 = 没示教，拒绝动作
+                        if (p.CheckPosTaught && s.StartX == 0 && s.StartY == 0)
+                        {
+                            AlignReject(ref g_AutoA3NeedleAlignStep, s, p.Name,"对针位置未示教（CalbNeedleX/Y 全为 0），流程不执行");
+                            return;
+                        }
+
+                        // 4) 清本次结果（基准值保留）+ 置结束码为"执行中"
+                        s.Result = false;
+                        s.ErrorMsg = "";
+                        s.ClearResult();
+                        s.ClearScan();
+                        s.ResultCode = NeedleAlignResult.Running;
+
+                        // 5) 三轴停稳后才允许动作
+                        if (MainData.LeftDownGreaseX.m_bStop && MainData.LeftDownGreaseY.m_bStop
+                            && MainData.LeftDownGreaseZ.m_bStop)
+                        {
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step1);
+                        }
+                    }
+                    break;
+
+                //========================================================== 1. Z 抬到安全高度
+                case NeedleAlignStep.Step1:
+                    {
+                        if (MainData.LeftDownGreaseZ.m_bNormalStop && MainData.LeftDownGreaseX.m_bNormalStop
+                            && MainData.LeftDownGreaseY.m_bNormalStop)
+                        {
+                            MainData.LeftDownGreaseZ.MoveAbsPosBaseAuto(A3SafeZ);
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step2);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step2:
+                    {
+                        if (MainData.LeftDownGreaseZ.m_bNormalStop && s.ActionTimer.DelayS(0.2))
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step3);
+                    }
+                    break;
+
+                //========================================================== 2. 先 XY 到对针位置
+                case NeedleAlignStep.Step3:
+                    {
+                        if (MainData.LeftDownGreaseX.m_bNormalStop && MainData.LeftDownGreaseY.m_bNormalStop)
+                        {
+                            MainData.LeftDownGreaseX.MoveAbsPosBaseAuto(s.StartX);
+                            MainData.LeftDownGreaseY.MoveAbsPosBaseAuto(s.StartY);
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step4);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step4:
+                    {
+                        if (MainData.LeftDownGreaseX.m_bNormalStop && MainData.LeftDownGreaseY.m_bNormalStop
+                            && AlignInPos(MainData.LeftDownGreaseX, s.StartX, p.PosDeviation)
+                            && AlignInPos(MainData.LeftDownGreaseY, s.StartY, p.PosDeviation)
+                            && s.ActionTimer.DelayS(p.InPosWaitS))
+                        {
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step5);
+                        }
+                    }
+                    break;
+
+                //========================================================== 3. 再降 Z 到对针下降位
+                case NeedleAlignStep.Step5:
+                    {
+                        if (MainData.LeftDownGreaseZ.m_bNormalStop)
+                        {
+                            MainData.LeftDownGreaseZ.MoveAbsPosBaseAuto(s.DropZTarget);
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step6);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step6:
+                    {
+                        if (!(MainData.LeftDownGreaseZ.m_bNormalStop
+                              && AlignInPos(MainData.LeftDownGreaseZ, s.DropZTarget, p.PosDeviation)
+                              && s.ActionTimer.DelayS(p.InPosWaitS)))
+                            break;
+                        Logger.GetInstance().Info(
+                            p.Name + " 已降到对针位 " + s.DropZTarget.ToString("0.000") + "（起始位光纤 X="
+                            + A3SensorX + "，Y=" + A3SensorY + "；不论有无信号都继续在搜索范围内找针）");
+
+                        s.ScanAxis = 0;                 // 先跑 X 方向
+                        AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step10);
+                    }
+                    break;
+
+                #endregion
+                #region ---------- X 搜索：粗扫 → 二分精化 → 归中（找不到 → Step24 回标称位转 Y，Y 归中后再回扫 X）（Step10~19、Step24）----------
+                // 原注释（2026-12-24）：//========================================================== 4. X 方向：粗扫 + 小步精化 + 归中
+                //========================================================== 4. X 方向：粗扫 + 二分精化 + 归中
+                case NeedleAlignStep.Step10:
+                    {
+                        if (p.XSearchRange <= 0)
+                        {
+                            AlignFail(ref g_AutoA3NeedleAlignStep, s, p.Name, "X 搜索范围必须大于 0");
+                            break;
+                        }
+                        s.ScanStep = p.CoarseStep > 0 ? p.CoarseStep : 0.1;
+                        s.ScanLo = s.StartX - p.XSearchRange;
+                        s.ScanHi = s.StartX + p.XSearchRange;
+                        s.ScanPos = s.ScanLo;
+                        s.ClearScan();
+                        AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step11);
+                    }
+                    break;
+                case NeedleAlignStep.Step11:
+                    {
+                        if (MainData.LeftDownGreaseX.m_bNormalStop)
+                        {
+                            MainData.LeftDownGreaseX.MoveAbsPosBaseAuto(s.ScanPos);
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step12);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step12:
+                    {
+                        if (MainData.LeftDownGreaseX.m_bNormalStop
+                            && AlignInPos(MainData.LeftDownGreaseX, s.ScanPos, p.PosDeviation))
+                        {
+                            s.Poses.Add(s.ScanPos);
+                            s.Trigs.Add(A3SensorX);
+                            s.ScanIndex++;
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step13);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step13:
+                    {
+                        double next = s.ScanLo + s.ScanIndex * s.ScanStep;
+                        if (next > s.ScanHi + 1e-9)
+                        {
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step14);
+                        }
+                        else
+                        {
+                            s.ScanPos = next;
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step11);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step14:
+                    {
+                        int runStart, runEnd;
+                        if (!AlignFindRun(s, s.StartX, "X", out runStart, out runEnd))
+                        {
+                            //===== 2026-12-29 修改：X 搜索范围内没找到针不再直接判 NG：
+                            //      · Y 还没归中 → 记日志转 Step24（X 回标称位）再搜 Y，Y 归中后由 Step34 自动回 X 重扫；
+                            //      · Y 已归中（Y 归中后回扫 X 仍无遮挡）→ 才判 NG。
+                            //      旧代码（直接 NG）保留在下面注释里 =====
+                            // AlignFail(ref g_AutoA3NeedleAlignStep, s, p.Name, "X 方向扫描范围内未检测到针（全程无遮挡）");
+                            // break;
+                            if (s.YCentered)
+                            {
+                                AlignFail(ref g_AutoA3NeedleAlignStep, s, p.Name,
+                                    "X 方向扫描范围内未检测到针（Y 已归中后重扫 X 仍全程无遮挡）");
+                                break;
+                            }
+                            Logger.GetInstance().Info(
+                                p.Name + " X 方向搜索范围[" + s.ScanLo.ToString("0.000") + "~" + s.ScanHi.ToString("0.000")
+                                + "] 内全程无信号：X 回标称位后先转 Y 方向搜索（Y 归中后再回扫 X）");
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step24);
+                            break;
+                        }
+                        s.RunStart = runStart;
+                        s.RunEnd = runEnd;
+                        s.RefineEdge = 0;
+                        s.RefineIter = 0;
+                        s.RefA = s.RunStart > 0 ? s.Poses[s.RunStart - 1] : s.Poses[s.RunStart] - s.ScanStep;
+                        s.RefB = s.Poses[s.RunStart];
+                        AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step15);
+                    }
+                    break;
+                case NeedleAlignStep.Step15:
+                    {
+                        if (MainData.LeftDownGreaseX.m_bNormalStop)
+                        {
+                            s.RefMid = (s.RefA + s.RefB) / 2;
+                            MainData.LeftDownGreaseX.MoveAbsPosBaseAuto(s.RefMid);
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step16);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step16:
+                    {
+                        if (MainData.LeftDownGreaseX.m_bNormalStop
+                            && AlignInPos(MainData.LeftDownGreaseX, s.RefMid, p.PosDeviation))
+                        {
+                            bool on = A3SensorX;
+                            if (s.RefineEdge == 0)          // 左边界：未遮挡 → 遮挡
+                            {
+                                if (on) s.RefB = s.RefMid;
+                                else s.RefA = s.RefMid;
+                            }
+                            else                            // 右边界：遮挡 → 未遮挡
+                            {
+                                if (on) s.RefA = s.RefMid;
+                                else s.RefB = s.RefMid;
+                            }
+                            s.RefineIter++;
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step17);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step17:
+                    {
+                        double fine = p.FineStep > 0 ? p.FineStep : 0.01;
+                        if (Math.Abs(s.RefB - s.RefA) > fine && s.RefineIter < p.RefineMaxIter)
+                        {
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step15);
+                            break;
+                        }
+
+                        double edge = (s.RefA + s.RefB) / 2;
+                        if (s.RefineEdge == 0)
+                        {
+                            s.NegEdge = edge;
+                            s.RefineEdge = 1;
+                            s.RefineIter = 0;
+                            s.RefA = s.Poses[s.RunEnd];
+                            s.RefB = s.RunEnd < s.Poses.Count - 1
+                                ? s.Poses[s.RunEnd + 1]
+                                : s.Poses[s.RunEnd] + s.ScanStep;
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step15);
+                        }
+                        else
+                        {
+                            s.PosEdge = edge;
+                            s.Width = s.PosEdge - s.NegEdge;
+                            s.Center = (s.NegEdge + s.PosEdge) / 2;
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step18);
+                        }
+                    }
+                    break;
+
+                case NeedleAlignStep.Step18:
+                    {
+                        if (MainData.LeftDownGreaseX.m_bNormalStop)
+                        {
+                            MainData.LeftDownGreaseX.MoveAbsPosBaseAuto(s.Center);
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step19);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step19:
+                    {
+                        if (MainData.LeftDownGreaseX.m_bNormalStop
+                            && AlignInPos(MainData.LeftDownGreaseX, s.Center, p.PosDeviation))
+                        {
+                            s.NeedleX = s.Center;
+                            s.NeedleWidthX = s.Width;
+                            s.ScanAxis = 1;                 // 切 Y 方向
+                            s.XCentered = true;
+                            Logger.GetInstance().Info(
+                                p.Name + " X 方向归中到 " + s.Center.ToString("0.000") + "（遮挡宽度 " + s.Width.ToString("0.000") + "）");
+                            if (s.YCentered)
+                            {
+                                AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step35);
+                            }
+                            else
+                            {
+                                AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step25);
+                            }
+                        }
+                    }
+                    break;
+
+                //===== 2026-12-29 新增：X 搜索无结果 → X 先回标称对针位，停稳到位后再进 Y 方向搜索（针头细，起始位可能两路都没信号）=====
+                case NeedleAlignStep.Step24:
+                    {
+                        if (!MainData.LeftDownGreaseX.m_bNormalStop) break;     // X 正在回标称位，等它停
+                        if (!AlignInPos(MainData.LeftDownGreaseX, s.StartX, p.PosDeviation))
+                        {
+                            Logger.GetInstance().Info(
+                                p.Name + " X 搜索无信号：X 从 " + MainData.LeftDownGreaseX.m_NowPosMm.ToString("0.000")
+                                + " 回标称对针位 " + s.StartX.ToString("0.000") + "，到位后转 Y 方向搜索");
+                            MainData.LeftDownGreaseX.MoveAbsPosBaseAuto(s.StartX);
+                            break;                                  // 下一拍等 X 停稳到位再进 Step25
+                        }
+                        AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step25);
+                    }
+                    break;
+                #endregion
+
+                #region ---------- Y 搜索：粗扫 → 二分精化 → 归中（X 未归中则归中后回 Step10 重扫 X）（Step25~34）----------
+                //===== 2026-12-27 修改：标题由“小步精化”改回“二分精化”（12-24 改的标题注释保留在下一行）=====
+                // 原注释（2026-12-24）：//========================================================== 5. Y 方向：粗扫 + 小步精化 + 归中
+                //========================================================== 5. Y 方向：粗扫 + 二分精化 + 归中
+                case NeedleAlignStep.Step25:
+                    {
+                        if (p.YSearchRange <= 0)
+                        {
+                            AlignFail(ref g_AutoA3NeedleAlignStep, s, p.Name, "Y 搜索范围必须大于 0");
+                            break;
+                        }
+                        s.ScanStep = p.CoarseStep > 0 ? p.CoarseStep : 0.1;
+                        s.ScanLo = s.StartY - p.YSearchRange;
+                        s.ScanHi = s.StartY + p.YSearchRange;
+                        s.ScanPos = s.ScanLo;
+                        s.ClearScan();
+                        AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step26);
+                    }
+                    break;
+                case NeedleAlignStep.Step26:
+                    {
+                        if (MainData.LeftDownGreaseY.m_bNormalStop)
+                        {
+                            MainData.LeftDownGreaseY.MoveAbsPosBaseAuto(s.ScanPos);
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step27);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step27:
+                    {
+                        if (MainData.LeftDownGreaseY.m_bNormalStop
+                            && AlignInPos(MainData.LeftDownGreaseY, s.ScanPos, p.PosDeviation))
+                        {
+                            s.Poses.Add(s.ScanPos);
+                            s.Trigs.Add(A3SensorY);
+                            s.ScanIndex++;
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step28);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step28:
+                    {
+                        double next = s.ScanLo + s.ScanIndex * s.ScanStep;
+                        if (next > s.ScanHi + 1e-9)
+                        {
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step29);
+                        }
+                        else
+                        {
+                            s.ScanPos = next;
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step26);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step29:
+                    {
+                        int runStart, runEnd;
+                        if (!AlignFindRun(s, s.StartY, "Y", out runStart, out runEnd))
+                        {
+                            if (s.XCentered)
+                            {
+                                AlignFail(ref g_AutoA3NeedleAlignStep, s, p.Name, "Y 方向扫描范围内未检测到针（全程无遮挡）");
+                            }
+                            else
+                            {
+                                AlignFail(ref g_AutoA3NeedleAlignStep, s, p.Name,
+                                    "X、Y 方向扫描范围内均未检测到针（全程无遮挡：针头不在光纤检测范围内，或对针下降 Z 不够深）");
+                            }
+                            break;
+                        }
+                        s.RunStart = runStart;
+                        s.RunEnd = runEnd;
+
+                        s.RefineEdge = 0;
+                        s.RefineIter = 0;
+                        s.RefA = s.RunStart > 0 ? s.Poses[s.RunStart - 1] : s.Poses[s.RunStart] - s.ScanStep;
+                        s.RefB = s.Poses[s.RunStart];
+                        AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step30);
+                    }
+                    break;
+                case NeedleAlignStep.Step30:
+                    {
+                        if (MainData.LeftDownGreaseY.m_bNormalStop)
+                        {
+                            s.RefMid = (s.RefA + s.RefB) / 2;
+                            MainData.LeftDownGreaseY.MoveAbsPosBaseAuto(s.RefMid);
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step31);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step31:
+                    {
+                        if (MainData.LeftDownGreaseY.m_bNormalStop
+                            && AlignInPos(MainData.LeftDownGreaseY, s.RefMid, p.PosDeviation))
+                        {
+                            bool on = A3SensorY;
+                            if (s.RefineEdge == 0)
+                            {
+                                if (on) s.RefB = s.RefMid;
+                                else s.RefA = s.RefMid;
+                            }
+                            else
+                            {
+                                if (on) s.RefA = s.RefMid;
+                                else s.RefB = s.RefMid;
+                            }
+                            s.RefineIter++;
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step32);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step32:
+                    {
+                        double fine = p.FineStep > 0 ? p.FineStep : 0.01;
+                        if (Math.Abs(s.RefB - s.RefA) > fine && s.RefineIter < p.RefineMaxIter)
+                        {
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step30);
+                            break;
+                        }
+
+                        double edge = (s.RefA + s.RefB) / 2;
+                        if (s.RefineEdge == 0)
+                        {
+                            s.NegEdge = edge;
+                            s.RefineEdge = 1;
+                            s.RefineIter = 0;
+                            s.RefA = s.Poses[s.RunEnd];
+                            s.RefB = s.RunEnd < s.Poses.Count - 1
+                                ? s.Poses[s.RunEnd + 1]
+                                : s.Poses[s.RunEnd] + s.ScanStep;
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step30);
+                        }
+                        else
+                        {
+                            s.PosEdge = edge;
+                            s.Width = s.PosEdge - s.NegEdge;
+                            s.Center = (s.NegEdge + s.PosEdge) / 2;
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step33);
+                        }
+                    }
+                    break;
+
+                case NeedleAlignStep.Step33:
+                    {
+                        if (MainData.LeftDownGreaseY.m_bNormalStop)
+                        {
+                            MainData.LeftDownGreaseY.MoveAbsPosBaseAuto(s.Center);
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step34);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step34:
+                    {
+                        if (MainData.LeftDownGreaseY.m_bNormalStop
+                            && AlignInPos(MainData.LeftDownGreaseY, s.Center, p.PosDeviation))
+                        {
+                            s.NeedleY = s.Center;
+                            s.NeedleWidthY = s.Width;
+                            //===== 2026-12-29 修改：Y 归中后记 YCentered；X 已归中才去抬 Z 找针尖，
+                            //      X 还没归中（先搜 Y 的路线）→ 回 Step10 重新初始化 X 粗扫、在 X 搜索范围内再找 X；
+                            //      旧代码（无条件进 Step35）保留在下面注释里 =====
+                            s.YCentered = true;
+                            Logger.GetInstance().Info(
+                                p.Name + " Y 方向归中到 " + s.Center.ToString("0.000") + "（遮挡宽度 " + s.Width.ToString("0.000") + "）");
+                            // // XY 都归中 → 开始向上抬 Z 找针尖
+                            // AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step35);
+                            if (s.XCentered)
+                            {
+                                // XY 都归中 → 开始向上抬 Z 找针尖
+                                AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step35);
+                            }
+                            else
+                            {
+                                Logger.GetInstance().Info(p.Name + " Y 已归中、X 尚未归中：回 X 方向重新搜索");
+                                AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step10);
+                            }
+                        }
+                    }
+                    break;
+
+                #endregion
+                #region ---------- Z 搜索：XY 归中后向上抬 Z 找针尖（Step35~37）----------
+                //========================================================== 6. 中心之后：向上抬 Z 找针尖
+                //  原理：针尖已经对在两路光纤的交叉点上，慢慢往上抬，针尖退出光路时
+                //        两路光纤同时恢复 → 这个高度就是针尖 Z。抬的过程中还没脱离就继续抬。
+                case NeedleAlignStep.Step35:
+                    {
+                        if (!MainData.LeftDownGreaseZ.m_bNormalStop) break;
+
+                        s.ZProbeStart = MainData.LeftDownGreaseZ.m_NowPosMm;
+                        s.ZProbeLastBlocked = s.ZProbeStart;
+                        s.ZProbeCount = 0;
+
+                        // 还没抬光纤就全脱离了：说明针尖本来就高于光路，直接取当前 Z 并提示
+                        if (A3AllOff)
+                        {
+                            s.NeedleZ = s.ZProbeStart;
+                            Logger.GetInstance().Warning(
+                                p.Name + " 归中后光纤已经全部脱离（当前Z=" + s.ZProbeStart.ToString("0.000")
+                                + "），针尖可能高于光路，请检查对针下降 Z");
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step40);
+                            break;
+                        }
+
+                        AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step36);
+                    }
+                    break;
+                case NeedleAlignStep.Step36:
+                    {
+                        if (!MainData.LeftDownGreaseZ.m_bNormalStop) break;
+
+                        double step = p.ProbeStep > 0 ? p.ProbeStep : 0.05;
+                        double next = p.ZUpTarget(s.ZProbeStart, step * (s.ZProbeCount + 1));
+
+                        // 上抬行程保护：抬了 MaxProbeDistance 还脱离不了，说明针太长 / 光路卡住，报 NG
+                        if (p.ZUpTravel(s.ZProbeStart, next) > Math.Abs(p.MaxProbeDistance))
+                        {
+                            AlignFail(ref g_AutoA3NeedleAlignStep, s, p.Name,
+                                "向上抬 Z " + Math.Abs(p.MaxProbeDistance).ToString("0.00")
+                                + "mm 后两路光纤仍未脱离（针尖没有退出光路）");
+                            break;
+                        }
+
+                        s.ZProbeTarget = next;
+                        MainData.LeftDownGreaseZ.MoveAbsPosBaseAuto(next);
+                        AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step37);
+                    }
+                    break;
+                case NeedleAlignStep.Step37:
+                    {
+                        if (!(MainData.LeftDownGreaseZ.m_bNormalStop
+                              && AlignInPos(MainData.LeftDownGreaseZ, s.ZProbeTarget, p.PosDeviation)))
+                            break;
+
+                        if (A3AllOff)
+                        {
+                            // 针尖 Z = "上一处还挡着" 与 "这一处已脱离" 的中点
+                            s.NeedleZ = (s.ZProbeLastBlocked + s.ZProbeTarget) / 2;
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step40);
+                        }
+                        else
+                        {
+                            s.ZProbeLastBlocked = s.ZProbeTarget;
+                            s.ZProbeCount++;
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step36);
+                        }
+                    }
+                    break;
+
+                #endregion
+                #region ---------- 收尾：Z 抬回安全高度 → 算基准/偏差落盘 → 异常收尾（Step40~61）----------
+                //========================================================== 7. 收尾：Z 抬回安全高度
+                case NeedleAlignStep.Step40:
+                    {
+                        if (MainData.LeftDownGreaseZ.m_bNormalStop)
+                        {
+                            MainData.LeftDownGreaseZ.MoveAbsPosBaseAuto(A3SafeZ);
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step41);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step41:
+                    {
+                        if (MainData.LeftDownGreaseZ.m_bNormalStop && s.ActionTimer.DelayS(p.InPosWaitS))
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step50);
+                    }
+                    break;
+
+                //========================================================== 8. 正常结束：算基准与偏差
+                case NeedleAlignStep.Step50:
+                    {
+                        s.Result = true;
+                        s.ErrorMsg = "";
+
+                        // 第一次对针：本次测量值直接成为基准，偏差全 0
+                        bool firstTime = !s.HasBaseline;
+                        if (firstTime)
+                        {
+                            s.BaselineX = s.NeedleX;
+                            s.BaselineY = s.NeedleY;
+                            s.BaselineZ = s.NeedleZ;
+                            s.HasBaseline = true;
+                            s.OffsetX = 0;
+                            s.OffsetY = 0;
+                            s.OffsetZ = 0;
+                            s.OutOfTolerance = false;
+
+                            NeedlePara.SaveBaseline(p.Station, s);       // 落盘，断电/重启后还在
+                            Logger.GetInstance().Info(
+                                p.Name + " 首次对针：已保存基准 X=" + s.BaselineX.ToString("0.000")
+                                + " Y=" + s.BaselineY.ToString("0.000") + " Z=" + s.BaselineZ.ToString("0.000")
+                                + "，偏差全部为 0");
+                        }
+                        else
+                        {
+                            s.OffsetX = s.NeedleX - s.BaselineX;
+                            s.OffsetY = s.NeedleY - s.BaselineY;
+                            s.OffsetZ = s.NeedleZ - s.BaselineZ;
+
+                            s.OutOfTolerance = p.CheckOffsetTolerance
+                                && (Math.Abs(s.OffsetX) > p.OffsetTolerance
+                                 || Math.Abs(s.OffsetY) > p.OffsetTolerance
+                                 || Math.Abs(s.OffsetZ) > p.OffsetTolerance);
+                        }
+
+                        Logger.GetInstance().Info(
+                            p.Name + " 完成：针尖 X=" + s.NeedleX.ToString("0.000")
+                            + " Y=" + s.NeedleY.ToString("0.000") + " Z=" + s.NeedleZ.ToString("0.000")
+                            + "；基准 X=" + s.BaselineX.ToString("0.000")
+                            + " Y=" + s.BaselineY.ToString("0.000") + " Z=" + s.BaselineZ.ToString("0.000")
+                            + "；偏差 X=" + s.OffsetX.ToString("+0.000;-0.000;0.000")
+                            + " Y=" + s.OffsetY.ToString("+0.000;-0.000;0.000")
+                            + " Z=" + s.OffsetZ.ToString("+0.000;-0.000;0.000")
+                            + "；遮挡宽度 X=" + s.NeedleWidthX.ToString("0.000")
+                            + " / Y=" + s.NeedleWidthY.ToString("0.000")
+                            + (s.OutOfTolerance ? "（超差 >" + p.OffsetTolerance.ToString("0.000") + "）" : ""));
+
+                        if (s.OutOfTolerance)
+                        {
+                            string msg = p.Name + " 对针偏差超差：X=" + s.OffsetX.ToString("0.000")
+                                         + " Y=" + s.OffsetY.ToString("0.000") + " Z=" + s.OffsetZ.ToString("0.000")
+                                         + "（阈值 " + p.OffsetTolerance.ToString("0.000") + "mm），请确认针头是否装偏/机构是否松动";
+                            AlarmManager.AddAlarm(msg, level: 2, source: p.Name);
+                            Logger.GetInstance().Warning(msg);
+                        }
+
+                        s.ResultCode = NeedleAlignResult.DoneOK;
+                        s.StepTimer.ReSet();
+                        s.ActionTimer.ReSet();
+                        g_AutoA3NeedleAlignStep = NeedleAlignStep.StepWait;
+                    }
+                    break;
+
+                //========================================================== 9. 异常收尾：抬 Z
+                case NeedleAlignStep.Step60:
+                    {
+                        // Z 还在动时先等它自己停（最多 2s），停稳后再抬到安全高度
+                        if (MainData.LeftDownGreaseZ.m_bStop || s.ActionTimer.DelayS(2))
+                        {
+                            MainData.LeftDownGreaseZ.MoveAbsPosBaseAuto(A3SafeZ);
+                            AlignEnter(ref g_AutoA3NeedleAlignStep, s, NeedleAlignStep.Step61);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step61:
+                    {
+                        // 抬起到位，或兜底 3 秒后无论是否到位都退出（避免异常时死等）
+                        if (MainData.LeftDownGreaseZ.m_bNormalStop || s.ActionTimer.DelayS(3))
+                        {
+                            s.Result = false;
+                            s.ResultCode = NeedleAlignResult.DoneNG;
+                            s.StepTimer.ReSet();
+                            s.ActionTimer.ReSet();
+                            g_AutoA3NeedleAlignStep = NeedleAlignStep.StepWait;
+                        }
+                    }
+                    break;
+                #endregion
+            }
+        }
+
+        #endregion
+        #region ================= A6 左上层涂脂针 =================
+
+        /// <summary>A6 左上层涂脂针对针 —— 步骤变量（StepWait = 空闲）</summary>
+        public static NeedleAlignStep g_AutoA6NeedleAlignStep = NeedleAlignStep.StepWait;
+
+        /// <summary>A6 对针的运行状态（扫描缓存 / 本次结果 / 基准值）</summary>
+        public static NeedleAlignState g_A6NeedleAlign = new NeedleAlignState("A6对针");
+
+        private static NeedleAlignPara _a6NeedleAlignPara = null;
+
+        /// <summary>A6 对针工艺参数（懒加载，避免静态初始化顺序问题）</summary>
+        public static NeedleAlignPara A6NeedleAlignPara
+        {
+            get
+            {
+                if (_a6NeedleAlignPara == null) _a6NeedleAlignPara = NeedleAlignPara.CreateA6();
+                return _a6NeedleAlignPara;
+            }
+        }
+
+        //------------------------------------------------------------------------------ 本工位的轴 / 光纤 / 示教位置
+        private static double A6SafeZ { get { return AStaionPos.A6Grease.WaitZ; } }            // 安全高度（等待 Z）
+        private static double A6StartX { get { return A6NeedleAlignPara.CalbNeedleX; } }     // 对针位置 X
+        private static double A6StartY { get { return A6NeedleAlignPara.CalbNeedleY; } }     // 对针位置 Y
+        private static double A6DropZ { get { return A6NeedleAlignPara.CalbNeedleZ; } }      // 对针下降位 Z
+
+        /// <summary>X 对针光纤：true = 针挡住光（SensorReverse 处理常闭型光纤）</summary>
+        private static bool A6SensorX
+        {
+            get
+            {
+                return MainData.Input_左上层擦脂X对针 != null
+                       && (MainData.Input_左上层擦脂X对针.Value != A6NeedleAlignPara.SensorReverse);
+            }
+        }
+
+        /// <summary>Y 对针光纤：true = 针挡住光</summary>
+        private static bool A6SensorY
+        {
+            get
+            {
+                return MainData.Input_左上层擦脂Y对针 != null
+                       && (MainData.Input_左上层擦脂Y对针.Value != A6NeedleAlignPara.SensorReverse);
+            }
+        }
+
+        /// <summary>两路光纤都压住针（对中前必须是这个状态，否则说明 Z 没降够 / 针不在工装内）</summary>
+        private static bool A6AllOn { get { return A6SensorX && A6SensorY; } }
+
+        /// <summary>两路光纤都脱离（找针尖时以这个状态作为"针尖已到光路以上"）</summary>
+        private static bool A6AllOff { get { return !A6SensorX && !A6SensorY; } }
+
+        /// <summary>
+        /// A6 左上层涂脂针 —— 自动对针。每个扫描周期调一次（非阻塞），步骤见 g_AutoA6NeedleAlignStep。
+        /// </summary>
+        public static void Logic_AutoA6NeedleAlign()
+        {
+            NeedleAlignPara p = A6NeedleAlignPara;      // 工艺参数（搜索范围/步距/超时/阈值）
+            NeedleAlignState s = g_A6NeedleAlign;       // 运行状态（扫描缓存/结果/基准）
+
+            //------------------------------------------------------------------ 整机暂停：原地保持
+            if (Logic.MachinePauseFlag)
+            {
+                s.StepTimer.ReSet();        // 暂停期间不计超时，避免恢复后误报警
+                return;
+            }
+
+            //------------------------------------------------------------------ 整机停止：走异常收尾
+            //  手动调试模式（界面【一键对针】）下整机本来就是停止状态，StopFlag 也可能是清料残留的 true，
+            //  这时候不能把流程掐掉，否则手动一次都跑不完。
+            if (!s.ManualMode && Logic.MachineStopFlag && g_AutoA6NeedleAlignStep != NeedleAlignStep.StepWait)
+            {
+                s.ErrorMsg = p.Name + " 整机停止，流程中断";
+                AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step60);
+            }
+
+            //------------------------------------------------------------------ 单步超时监控
+            if (g_AutoA6NeedleAlignStep != NeedleAlignStep.StepWait
+                && g_AutoA6NeedleAlignStep != NeedleAlignStep.Step50
+                && g_AutoA6NeedleAlignStep != NeedleAlignStep.Step60
+                && g_AutoA6NeedleAlignStep != NeedleAlignStep.Step61
+                && s.StepTimer.DelayS(p.StepTimeoutS))
+            {
+                AlignFail(ref g_AutoA6NeedleAlignStep, s, p.Name,
+                    "超时：卡在 " + (int)g_AutoA6NeedleAlignStep + " 步（>" + p.StepTimeoutS.ToString("0.#") + "s）");
+            }
+
+            switch (g_AutoA6NeedleAlignStep)
+            {
+                #region ---------- 入口：安全检查 → Z 抬到安全高度 → XY 到对针位 → Z 降到对针位（Step0~6）----------
+                //========================================================== 空闲
+                case NeedleAlignStep.StepWait:
+                    return;
+
+                //========================================================== 入口：参数 + 安全检查
+                case NeedleAlignStep.Step0:
+                    {
+                        s.StartX = A6StartX;
+                        s.StartY = A6StartY;
+                        s.DropZTarget = A6DropZ;
+
+                        // 2) 未示教保护：对针位置 X/Y 全 0 = 没示教，拒绝动作
+                        if (p.CheckPosTaught && s.StartX == 0 && s.StartY == 0)
+                        {
+                            AlignReject(ref g_AutoA6NeedleAlignStep, s, p.Name,
+                                "对针位置未示教（CalbNeedleX/Y 全为 0），流程不执行");
+                            return;
+                        }
+
+                        if (p.CheckPosTaught && (A6SafeZ - s.DropZTarget) < 0.5)
+                        {
+                            AlignReject(ref g_AutoA6NeedleAlignStep, s, p.Name,
+                                "对针下降 Z 未示教或方向不对（CalbNeedleZ=" + s.DropZTarget.ToString("0.000")
+                                + "，安全高度 WaitZ=" + A6SafeZ.ToString("0.000") + "，应比安全高度低 ≥0.5mm）");
+                            return;
+                        }
+
+                        // 4) 清本次结果（基准值保留）+ 置结束码为"执行中"
+                        s.Result = false;
+                        s.ErrorMsg = "";
+                        s.ClearResult();
+                        s.ClearScan();
+                        s.ResultCode = NeedleAlignResult.Running;
+
+                        // 5) 三轴停稳后才允许动作
+                        if (MainData.LeftUpGreaseX.m_bStop && MainData.LeftUpGreaseY.m_bStop
+                            && MainData.LeftUpGreaseZ.m_bStop)
+                        {
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step1);
+                        }
+                    }
+                    break;
+
+                //========================================================== 1. Z 抬到安全高度
+                case NeedleAlignStep.Step1:
+                    {
+                        if (MainData.LeftUpGreaseZ.m_bNormalStop && MainData.LeftUpGreaseX.m_bNormalStop
+                            && MainData.LeftUpGreaseY.m_bNormalStop)
+                        {
+                            MainData.LeftUpGreaseZ.MoveAbsPosBaseAuto(A6SafeZ);
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step2);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step2:
+                    {
+                        if (MainData.LeftUpGreaseZ.m_bNormalStop && s.ActionTimer.DelayS(0.2))
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step3);
+                    }
+                    break;
+
+                //========================================================== 2. 先 XY 到对针位置
+                case NeedleAlignStep.Step3:
+                    {
+                        if (MainData.LeftUpGreaseX.m_bNormalStop && MainData.LeftUpGreaseY.m_bNormalStop)
+                        {
+                            MainData.LeftUpGreaseX.MoveAbsPosBaseAuto(s.StartX);
+                            MainData.LeftUpGreaseY.MoveAbsPosBaseAuto(s.StartY);
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step4);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step4:
+                    {
+                        if (MainData.LeftUpGreaseX.m_bNormalStop && MainData.LeftUpGreaseY.m_bNormalStop
+                            && AlignInPos(MainData.LeftUpGreaseX, s.StartX, p.PosDeviation)
+                            && AlignInPos(MainData.LeftUpGreaseY, s.StartY, p.PosDeviation)
+                            && s.ActionTimer.DelayS(p.InPosWaitS))
+                        {
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step5);
+                        }
+                    }
+                    break;
+
+                //========================================================== 3. 再降 Z 到对针下降位
+                case NeedleAlignStep.Step5:
+                    {
+                        if (MainData.LeftUpGreaseZ.m_bNormalStop)
+                        {
+                            MainData.LeftUpGreaseZ.MoveAbsPosBaseAuto(s.DropZTarget);
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step6);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step6:
+                    {
+                        if (!(MainData.LeftUpGreaseZ.m_bNormalStop
+                              && AlignInPos(MainData.LeftUpGreaseZ, s.DropZTarget, p.PosDeviation)
+                              && s.ActionTimer.DelayS(p.InPosWaitS)))
+                            break;
+                        Logger.GetInstance().Info(
+                            p.Name + " 已降到对针位 " + s.DropZTarget.ToString("0.000") + "（起始位光纤 X="
+                            + A6SensorX + "，Y=" + A6SensorY + "；不论有无信号都继续在搜索范围内找针）");
+
+                        s.ScanAxis = 0;                 // 先跑 X 方向
+                        AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step10);
+                    }
+                    break;
+
+                #endregion
+                #region ---------- X 搜索：粗扫 → 二分精化 → 归中（找不到 → Step24 回标称位转 Y，Y 归中后再回扫 X）（Step10~19、Step24）----------
+                //========================================================== 4. X 方向：粗扫 + 二分精化 + 归中
+                case NeedleAlignStep.Step10:
+                    {
+                        if (p.XSearchRange <= 0)
+                        {
+                            AlignFail(ref g_AutoA6NeedleAlignStep, s, p.Name, "X 搜索范围必须大于 0");
+                            break;
+                        }
+                        s.ScanStep = p.CoarseStep > 0 ? p.CoarseStep : 0.1;
+                        s.ScanLo = s.StartX - p.XSearchRange;
+                        s.ScanHi = s.StartX + p.XSearchRange;
+                        s.ScanPos = s.ScanLo;
+                        s.ClearScan();
+                        AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step11);
+                    }
+                    break;
+                case NeedleAlignStep.Step11:
+                    {
+                        if (MainData.LeftUpGreaseX.m_bNormalStop)
+                        {
+                            MainData.LeftUpGreaseX.MoveAbsPosBaseAuto(s.ScanPos);
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step12);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step12:
+                    {
+                        if (MainData.LeftUpGreaseX.m_bNormalStop
+                            && AlignInPos(MainData.LeftUpGreaseX, s.ScanPos, p.PosDeviation))
+                        {
+                            s.Poses.Add(s.ScanPos);
+                            s.Trigs.Add(A6SensorX);
+                            s.ScanIndex++;
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step13);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step13:
+                    {
+                        double next = s.ScanLo + s.ScanIndex * s.ScanStep;
+                        if (next > s.ScanHi + 1e-9)
+                        {
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step14);
+                        }
+                        else
+                        {
+                            s.ScanPos = next;
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step11);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step14:
+                    {
+                        int runStart, runEnd;
+                        if (!AlignFindRun(s, s.StartX, "X", out runStart, out runEnd))
+                        {
+                            if (s.YCentered)
+                            {
+                                AlignFail(ref g_AutoA6NeedleAlignStep, s, p.Name,
+                                    "X 方向扫描范围内未检测到针（Y 已归中后重扫 X 仍全程无遮挡）");
+                                break;
+                            }
+                            Logger.GetInstance().Info(
+                                p.Name + " X 方向搜索范围[" + s.ScanLo.ToString("0.000") + "~" + s.ScanHi.ToString("0.000")
+                                + "] 内全程无信号：X 回标称位后先转 Y 方向搜索（Y 归中后再回扫 X）");
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step24);
+                            break;
+                        }
+                        s.RunStart = runStart;
+                        s.RunEnd = runEnd;
+
+                        s.RefineEdge = 0;
+                        s.RefineIter = 0;
+                        s.RefA = s.RunStart > 0 ? s.Poses[s.RunStart - 1] : s.Poses[s.RunStart] - s.ScanStep;
+                        s.RefB = s.Poses[s.RunStart];
+                        AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step15);
+                    }
+                    break;
+                case NeedleAlignStep.Step15:
+                    {
+                        if (MainData.LeftUpGreaseX.m_bNormalStop)
+                        {
+                            s.RefMid = (s.RefA + s.RefB) / 2;
+                            MainData.LeftUpGreaseX.MoveAbsPosBaseAuto(s.RefMid);
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step16);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step16:
+                    {
+                        if (MainData.LeftUpGreaseX.m_bNormalStop
+                            && AlignInPos(MainData.LeftUpGreaseX, s.RefMid, p.PosDeviation))
+                        {
+                            bool on = A6SensorX;
+                            if (s.RefineEdge == 0)          // 左边界：未遮挡 → 遮挡
+                            {
+                                if (on) s.RefB = s.RefMid;
+                                else s.RefA = s.RefMid;
+                            }
+                            else                            // 右边界：遮挡 → 未遮挡
+                            {
+                                if (on) s.RefA = s.RefMid;
+                                else s.RefB = s.RefMid;
+                            }
+                            s.RefineIter++;
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step17);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step17:
+                    {
+                        double fine = p.FineStep > 0 ? p.FineStep : 0.01;
+                        if (Math.Abs(s.RefB - s.RefA) > fine && s.RefineIter < p.RefineMaxIter)
+                        {
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step15);
+                            break;
+                        }
+
+                        double edge = (s.RefA + s.RefB) / 2;
+                        if (s.RefineEdge == 0)
+                        {
+                            s.NegEdge = edge;
+                            s.RefineEdge = 1;
+                            s.RefineIter = 0;
+                            s.RefA = s.Poses[s.RunEnd];
+                            s.RefB = s.RunEnd < s.Poses.Count - 1
+                                ? s.Poses[s.RunEnd + 1]
+                                : s.Poses[s.RunEnd] + s.ScanStep;
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step15);
+                        }
+                        else
+                        {
+                            s.PosEdge = edge;
+                            s.Width = s.PosEdge - s.NegEdge;
+                            s.Center = (s.NegEdge + s.PosEdge) / 2;
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step18);
+                        }
+                    }
+                    break;
+
+                case NeedleAlignStep.Step18:
+                    {
+                        if (MainData.LeftUpGreaseX.m_bNormalStop)
+                        {
+                            MainData.LeftUpGreaseX.MoveAbsPosBaseAuto(s.Center);
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step19);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step19:
+                    {
+                        if (MainData.LeftUpGreaseX.m_bNormalStop
+                            && AlignInPos(MainData.LeftUpGreaseX, s.Center, p.PosDeviation))
+                        {
+                            s.NeedleX = s.Center;
+                            s.NeedleWidthX = s.Width;
+                            s.ScanAxis = 1;                 // 切 Y 方向
+                            //===== 2026-12-29 修改：X 归中后记 XCentered；若 Y 已经先归中（先搜 Y 再回扫 X 的路线），
+                            //      XY 都齐了直接进 Step35 抬 Z 找针尖，否则进 Y 搜索（旧行无条件进 Step25 保留在下面注释里）=====
+                            s.XCentered = true;
+                            Logger.GetInstance().Info(
+                                p.Name + " X 方向归中到 " + s.Center.ToString("0.000") + "（遮挡宽度 " + s.Width.ToString("0.000") + "）");
+                            // AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step25);
+                            if (s.YCentered)
+                            {
+                                AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step35);
+                            }
+                            else
+                            {
+                                AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step25);
+                            }
+                        }
+                    }
+                    break;
+
+                //===== 2026-12-29 新增：X 搜索无结果 → X 先回标称对针位，停稳到位后再进 Y 方向搜索（针头细，起始位可能两路都没信号）=====
+                case NeedleAlignStep.Step24:
+                    {
+                        if (!MainData.LeftUpGreaseX.m_bNormalStop) break;     // X 正在回标称位，等它停
+                        if (!AlignInPos(MainData.LeftUpGreaseX, s.StartX, p.PosDeviation))
+                        {
+                            Logger.GetInstance().Info(
+                                p.Name + " X 搜索无信号：X 从 " + MainData.LeftUpGreaseX.m_NowPosMm.ToString("0.000")
+                                + " 回标称对针位 " + s.StartX.ToString("0.000") + "，到位后转 Y 方向搜索");
+                            MainData.LeftUpGreaseX.MoveAbsPosBaseAuto(s.StartX);
+                            break;                                  // 下一拍等 X 停稳到位再进 Step25
+                        }
+                        AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step25);
+                    }
+                    break;
+                #endregion
+
+                #region ---------- Y 搜索：粗扫 → 二分精化 → 归中（X 未归中则归中后回 Step10 重扫 X）（Step25~34）----------
+                //===== 2026-12-27 修改：标题由“小步精化”改回“二分精化”（12-24 改的标题注释保留在下一行）=====
+                // 原注释（2026-12-24）：//========================================================== 5. Y 方向：粗扫 + 小步精化 + 归中
+                //========================================================== 5. Y 方向：粗扫 + 二分精化 + 归中
+                case NeedleAlignStep.Step25:
+                    {
+                        if (p.YSearchRange <= 0)
+                        {
+                            AlignFail(ref g_AutoA6NeedleAlignStep, s, p.Name, "Y 搜索范围必须大于 0");
+                            break;
+                        }
+                        s.ScanStep = p.CoarseStep > 0 ? p.CoarseStep : 0.1;
+                        s.ScanLo = s.StartY - p.YSearchRange;
+                        s.ScanHi = s.StartY + p.YSearchRange;
+                        s.ScanPos = s.ScanLo;
+                        s.ClearScan();
+                        AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step26);
+                    }
+                    break;
+                case NeedleAlignStep.Step26:
+                    {
+                        if (MainData.LeftUpGreaseY.m_bNormalStop)
+                        {
+                            MainData.LeftUpGreaseY.MoveAbsPosBaseAuto(s.ScanPos);
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step27);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step27:
+                    {
+                        if (MainData.LeftUpGreaseY.m_bNormalStop
+                            && AlignInPos(MainData.LeftUpGreaseY, s.ScanPos, p.PosDeviation))
+                        {
+                            s.Poses.Add(s.ScanPos);
+                            s.Trigs.Add(A6SensorY);
+                            s.ScanIndex++;
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step28);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step28:
+                    {
+                        double next = s.ScanLo + s.ScanIndex * s.ScanStep;
+                        if (next > s.ScanHi + 1e-9)
+                        {
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step29);
+                        }
+                        else
+                        {
+                            s.ScanPos = next;
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step26);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step29:
+                    {
+                        int runStart, runEnd;
+                        if (!AlignFindRun(s, s.StartY, "Y", out runStart, out runEnd))
+                        {
+                           
+                            if (s.XCentered)
+                            {
+                                AlignFail(ref g_AutoA6NeedleAlignStep, s, p.Name, "Y 方向扫描范围内未检测到针（全程无遮挡）");
+                            }
+                            else
+                            {
+                                AlignFail(ref g_AutoA6NeedleAlignStep, s, p.Name,
+                                    "X、Y 方向扫描范围内均未检测到针（全程无遮挡：针头不在光纤检测范围内，或对针下降 Z 不够深）");
+                            }
+                            break;
+                        }
+                        s.RunStart = runStart;
+                        s.RunEnd = runEnd;
+                      
+                        s.RefineEdge = 0;
+                        s.RefineIter = 0;
+                        s.RefA = s.RunStart > 0 ? s.Poses[s.RunStart - 1] : s.Poses[s.RunStart] - s.ScanStep;
+                        s.RefB = s.Poses[s.RunStart];
+                        AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step30);
+                    }
+                    break;
+                
+                case NeedleAlignStep.Step30:
+                    {
+                        if (MainData.LeftUpGreaseY.m_bNormalStop)
+                        {
+                            s.RefMid = (s.RefA + s.RefB) / 2;
+                            MainData.LeftUpGreaseY.MoveAbsPosBaseAuto(s.RefMid);
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step31);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step31:
+                    {
+                        if (MainData.LeftUpGreaseY.m_bNormalStop
+                            && AlignInPos(MainData.LeftUpGreaseY, s.RefMid, p.PosDeviation))
+                        {
+                            bool on = A6SensorY;
+                            if (s.RefineEdge == 0)
+                            {
+                                if (on) s.RefB = s.RefMid;
+                                else s.RefA = s.RefMid;
+                            }
+                            else
+                            {
+                                if (on) s.RefA = s.RefMid;
+                                else s.RefB = s.RefMid;
+                            }
+                            s.RefineIter++;
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step32);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step32:
+                    {
+                        double fine = p.FineStep > 0 ? p.FineStep : 0.01;
+                        if (Math.Abs(s.RefB - s.RefA) > fine && s.RefineIter < p.RefineMaxIter)
+                        {
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step30);
+                            break;
+                        }
+
+                        double edge = (s.RefA + s.RefB) / 2;
+                        if (s.RefineEdge == 0)
+                        {
+                            s.NegEdge = edge;
+                            s.RefineEdge = 1;
+                            s.RefineIter = 0;
+                            s.RefA = s.Poses[s.RunEnd];
+                            s.RefB = s.RunEnd < s.Poses.Count - 1
+                                ? s.Poses[s.RunEnd + 1]
+                                : s.Poses[s.RunEnd] + s.ScanStep;
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step30);
+                        }
+                        else
+                        {
+                            s.PosEdge = edge;
+                            s.Width = s.PosEdge - s.NegEdge;
+                            s.Center = (s.NegEdge + s.PosEdge) / 2;
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step33);
+                        }
+                    }
+                    break;
+
+                case NeedleAlignStep.Step33:
+                    {
+                        if (MainData.LeftUpGreaseY.m_bNormalStop)
+                        {
+                            MainData.LeftUpGreaseY.MoveAbsPosBaseAuto(s.Center);
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step34);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step34:
+                    {
+                        if (MainData.LeftUpGreaseY.m_bNormalStop
+                            && AlignInPos(MainData.LeftUpGreaseY, s.Center, p.PosDeviation))
+                        {
+                            s.NeedleY = s.Center;
+                            s.NeedleWidthY = s.Width;
+                            s.YCentered = true;
+                            Logger.GetInstance().Info(
+                                p.Name + " Y 方向归中到 " + s.Center.ToString("0.000") + "（遮挡宽度 " + s.Width.ToString("0.000") + "）");
+                            if (s.XCentered)
+                            {
+                                // XY 都归中 → 开始向上抬 Z 找针尖
+                                AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step35);
+                            }
+                            else
+                            {
+                                Logger.GetInstance().Info(p.Name + " Y 已归中、X 尚未归中：回 X 方向重新搜索");
+                                AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step10);
+                            }
+                        }
+                    }
+                    break;
+
+                #endregion
+                #region ---------- Z 搜索：XY 归中后向上抬 Z 找针尖（Step35~37）----------
+                //========================================================== 6. 中心之后：向上抬 Z 找针尖
+                //  原理：针尖已经对在两路光纤的交叉点上，慢慢往上抬，针尖退出光路时
+                //        两路光纤同时恢复 → 这个高度就是针尖 Z。抬的过程中还没脱离就继续抬。
+                case NeedleAlignStep.Step35:
+                    {
+                        if (!MainData.LeftUpGreaseZ.m_bNormalStop) break;
+
+                        s.ZProbeStart = MainData.LeftUpGreaseZ.m_NowPosMm;
+                        s.ZProbeLastBlocked = s.ZProbeStart;
+                        s.ZProbeCount = 0;
+
+                        // 还没抬光纤就全脱离了：说明针尖本来就高于光路，直接取当前 Z 并提示
+                        if (A6AllOff)
+                        {
+                            s.NeedleZ = s.ZProbeStart;
+                            Logger.GetInstance().Warning(
+                                p.Name + " 归中后光纤已经全部脱离（当前Z=" + s.ZProbeStart.ToString("0.000")
+                                + "），针尖可能高于光路，请检查对针下降 Z");
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step40);
+                            break;
+                        }
+
+                        AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step36);
+                    }
+                    break;
+                case NeedleAlignStep.Step36:
+                    {
+                        if (!MainData.LeftUpGreaseZ.m_bNormalStop) break;
+
+                        double step = p.ProbeStep > 0 ? p.ProbeStep : 0.05;
+                        double next = p.ZUpTarget(s.ZProbeStart, step * (s.ZProbeCount + 1));
+
+                        // 上抬行程保护：抬了 MaxProbeDistance 还脱离不了，说明针太长 / 光路卡住，报 NG
+                        if (p.ZUpTravel(s.ZProbeStart, next) > Math.Abs(p.MaxProbeDistance))
+                        {
+                            AlignFail(ref g_AutoA6NeedleAlignStep, s, p.Name,
+                                "向上抬 Z " + Math.Abs(p.MaxProbeDistance).ToString("0.00")
+                                + "mm 后两路光纤仍未脱离（针尖没有退出光路）");
+                            break;
+                        }
+
+                        s.ZProbeTarget = next;
+                        MainData.LeftUpGreaseZ.MoveAbsPosBaseAuto(next);
+                        AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step37);
+                    }
+                    break;
+                case NeedleAlignStep.Step37:
+                    {
+                        if (!(MainData.LeftUpGreaseZ.m_bNormalStop
+                              && AlignInPos(MainData.LeftUpGreaseZ, s.ZProbeTarget, p.PosDeviation)))
+                            break;
+
+                        if (A6AllOff)
+                        {
+                            // 针尖 Z = "上一处还挡着" 与 "这一处已脱离" 的中点
+                            s.NeedleZ = (s.ZProbeLastBlocked + s.ZProbeTarget) / 2;
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step40);
+                        }
+                        else
+                        {
+                            s.ZProbeLastBlocked = s.ZProbeTarget;
+                            s.ZProbeCount++;
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step36);
+                        }
+                    }
+                    break;
+
+                #endregion
+                #region ---------- 收尾：Z 抬回安全高度 → 算基准/偏差落盘 → 异常收尾（Step40~61）----------
+                //========================================================== 7. 收尾：Z 抬回安全高度
+                case NeedleAlignStep.Step40:
+                    {
+                        if (MainData.LeftUpGreaseZ.m_bNormalStop)
+                        {
+                            MainData.LeftUpGreaseZ.MoveAbsPosBaseAuto(A6SafeZ);
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step41);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step41:
+                    {
+                        if (MainData.LeftUpGreaseZ.m_bNormalStop && s.ActionTimer.DelayS(p.InPosWaitS))
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step50);
+                    }
+                    break;
+
+                //========================================================== 8. 正常结束：算基准与偏差
+                case NeedleAlignStep.Step50:
+                    {
+                        s.Result = true;
+                        s.ErrorMsg = "";
+
+                        // 第一次对针：本次测量值直接成为基准，偏差全 0
+                        bool firstTime = !s.HasBaseline;
+                        if (firstTime)
+                        {
+                            s.BaselineX = s.NeedleX;
+                            s.BaselineY = s.NeedleY;
+                            s.BaselineZ = s.NeedleZ;
+                            s.HasBaseline = true;
+                            s.OffsetX = 0;
+                            s.OffsetY = 0;
+                            s.OffsetZ = 0;
+                            s.OutOfTolerance = false;
+
+                            NeedlePara.SaveBaseline(p.Station, s);       // 落盘，断电/重启后还在
+                            Logger.GetInstance().Info(
+                                p.Name + " 首次对针：已保存基准 X=" + s.BaselineX.ToString("0.000")
+                                + " Y=" + s.BaselineY.ToString("0.000") + " Z=" + s.BaselineZ.ToString("0.000")
+                                + "，偏差全部为 0");
+                        }
+                        else
+                        {
+                            s.OffsetX = s.NeedleX - s.BaselineX;
+                            s.OffsetY = s.NeedleY - s.BaselineY;
+                            s.OffsetZ = s.NeedleZ - s.BaselineZ;
+
+                            s.OutOfTolerance = p.CheckOffsetTolerance
+                                && (Math.Abs(s.OffsetX) > p.OffsetTolerance
+                                 || Math.Abs(s.OffsetY) > p.OffsetTolerance
+                                 || Math.Abs(s.OffsetZ) > p.OffsetTolerance);
+                        }
+
+                        Logger.GetInstance().Info(
+                            p.Name + " 完成：针尖 X=" + s.NeedleX.ToString("0.000")
+                            + " Y=" + s.NeedleY.ToString("0.000") + " Z=" + s.NeedleZ.ToString("0.000")
+                            + "；基准 X=" + s.BaselineX.ToString("0.000")
+                            + " Y=" + s.BaselineY.ToString("0.000") + " Z=" + s.BaselineZ.ToString("0.000")
+                            + "；偏差 X=" + s.OffsetX.ToString("+0.000;-0.000;0.000")
+                            + " Y=" + s.OffsetY.ToString("+0.000;-0.000;0.000")
+                            + " Z=" + s.OffsetZ.ToString("+0.000;-0.000;0.000")
+                            + "；遮挡宽度 X=" + s.NeedleWidthX.ToString("0.000")
+                            + " / Y=" + s.NeedleWidthY.ToString("0.000")
+                            + (s.OutOfTolerance ? "（超差 >" + p.OffsetTolerance.ToString("0.000") + "）" : ""));
+
+                        if (s.OutOfTolerance)
+                        {
+                            string msg = p.Name + " 对针偏差超差：X=" + s.OffsetX.ToString("0.000")
+                                         + " Y=" + s.OffsetY.ToString("0.000") + " Z=" + s.OffsetZ.ToString("0.000")
+                                         + "（阈值 " + p.OffsetTolerance.ToString("0.000") + "mm），请确认针头是否装偏/机构是否松动";
+                            AlarmManager.AddAlarm(msg, level: 2, source: p.Name);
+                            Logger.GetInstance().Warning(msg);
+                        }
+
+                        s.ResultCode = NeedleAlignResult.DoneOK;
+                        s.StepTimer.ReSet();
+                        s.ActionTimer.ReSet();
+                        g_AutoA6NeedleAlignStep = NeedleAlignStep.StepWait;
+                    }
+                    break;
+
+                //========================================================== 9. 异常收尾：抬 Z
+                case NeedleAlignStep.Step60:
+                    {
+                        // Z 还在动时先等它自己停（最多 2s），停稳后再抬到安全高度
+                        if (MainData.LeftUpGreaseZ.m_bStop || s.ActionTimer.DelayS(2))
+                        {
+                            MainData.LeftUpGreaseZ.MoveAbsPosBaseAuto(A6SafeZ);
+                            AlignEnter(ref g_AutoA6NeedleAlignStep, s, NeedleAlignStep.Step61);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step61:
+                    {
+                        // 抬起到位，或兜底 3 秒后无论是否到位都退出（避免异常时死等）
+                        if (MainData.LeftUpGreaseZ.m_bNormalStop || s.ActionTimer.DelayS(3))
+                        {
+                            s.Result = false;
+                            s.ResultCode = NeedleAlignResult.DoneNG;
+                            s.StepTimer.ReSet();
+                            s.ActionTimer.ReSet();
+                            g_AutoA6NeedleAlignStep = NeedleAlignStep.StepWait;
+                        }
+                    }
+                    break;
+                #endregion
+            }
+        }
+
+        #endregion
+        #region ================= B6 右点胶针 =================
+
+        /// <summary>B6 右点胶针对针 —— 步骤变量（StepWait = 空闲）</summary>
+        public static NeedleAlignStep g_AutoB6NeedleAlignStep = NeedleAlignStep.StepWait;
+
+        /// <summary>B6 对针的运行状态（扫描缓存 / 本次结果 / 基准值）</summary>
+        public static NeedleAlignState g_B6NeedleAlign = new NeedleAlignState("B6对针");
+
+        private static NeedleAlignPara _b6NeedleAlignPara = null;
+
+        /// <summary>B6 对针工艺参数（懒加载，避免静态初始化顺序问题）</summary>
+        public static NeedleAlignPara B6NeedleAlignPara
+        {
+            get
+            {
+                if (_b6NeedleAlignPara == null) _b6NeedleAlignPara = NeedleAlignPara.CreateB6();
+                return _b6NeedleAlignPara;
+            }
+        }
+
+        //------------------------------------------------------------------------------ 本工位的轴 / 光纤 / 示教位置
+        //  与 Logic_AutoB6Grease 同一口径：直接引用 MainData 与 AStaionPos，参数只有一处来源。
+        private static double B6SafeZ { get { return BStaionPos.B6Grease.WaitZ; } }            // 安全高度（等待 Z）
+        private static double B6StartX { get { return B6NeedleAlignPara.CalbNeedleX; } }     // 对针位置 X
+        private static double B6StartY { get { return B6NeedleAlignPara.CalbNeedleY; } }     // 对针位置 Y
+        private static double B6DropZ { get { return B6NeedleAlignPara.CalbNeedleZ; } }      // 对针下降位 Z
+
+        /// <summary>X 对针光纤：true = 针挡住光（SensorReverse 处理常闭型光纤）</summary>
+        private static bool B6SensorX
+        {
+            get
+            {
+                return MainData.Input_右点胶X对针 != null
+                       && (MainData.Input_右点胶X对针.Value != B6NeedleAlignPara.SensorReverse);
+            }
+        }
+
+        /// <summary>Y 对针光纤：true = 针挡住光</summary>
+        private static bool B6SensorY
+        {
+            get
+            {
+                return MainData.Input_右点胶Y对针 != null
+                       && (MainData.Input_右点胶Y对针.Value != B6NeedleAlignPara.SensorReverse);
+            }
+        }
+
+        /// <summary>两路光纤都压住针（对中前必须是这个状态，否则说明 Z 没降够 / 针不在工装内）</summary>
+        private static bool B6AllOn { get { return B6SensorX && B6SensorY; } }
+
+        /// <summary>两路光纤都脱离（找针尖时以这个状态作为"针尖已到光路以上"）</summary>
+        private static bool B6AllOff { get { return !B6SensorX && !B6SensorY; } }
+
+        /// <summary>
+        /// B6 右点胶针 —— 自动对针。每个扫描周期调一次（非阻塞），步骤见 g_AutoB6NeedleAlignStep。
+        /// </summary>
+        public static void Logic_AutoB6NeedleAlign()
+        {
+            NeedleAlignPara p = B6NeedleAlignPara;      // 工艺参数（搜索范围/步距/超时/阈值）
+            NeedleAlignState s = g_B6NeedleAlign;       // 运行状态（扫描缓存/结果/基准）
+
+            //------------------------------------------------------------------ 整机暂停：原地保持
+            if (Logic.MachinePauseFlag)
+            {
+                s.StepTimer.ReSet();        // 暂停期间不计超时，避免恢复后误报警
+                return;
+            }
+
+            //------------------------------------------------------------------ 整机停止：走异常收尾
+            //  手动调试模式（界面【一键对针】）下整机本来就是停止状态，StopFlag 也可能是清料残留的 true，
+            //  这时候不能把流程掐掉，否则手动一次都跑不完。
+            if (!s.ManualMode && Logic.MachineStopFlag && g_AutoB6NeedleAlignStep != NeedleAlignStep.StepWait)
+            {
+                s.ErrorMsg = p.Name + " 整机停止，流程中断";
+                AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step60);
+            }
+
+            //------------------------------------------------------------------ 单步超时监控
+            if (g_AutoB6NeedleAlignStep != NeedleAlignStep.StepWait
+                && g_AutoB6NeedleAlignStep != NeedleAlignStep.Step50
+                && g_AutoB6NeedleAlignStep != NeedleAlignStep.Step60
+                && g_AutoB6NeedleAlignStep != NeedleAlignStep.Step61
+                && s.StepTimer.DelayS(p.StepTimeoutS))
+            {
+                AlignFail(ref g_AutoB6NeedleAlignStep, s, p.Name,
+                    "超时：卡在 " + (int)g_AutoB6NeedleAlignStep + " 步（>" + p.StepTimeoutS.ToString("0.#") + "s）");
+            }
+
+            switch (g_AutoB6NeedleAlignStep)
+            {
+                #region ---------- 入口：安全检查 → Z 抬到安全高度 → XY 到对针位 → Z 降到对针位（Step0~6）----------
+                //========================================================== 空闲
+                case NeedleAlignStep.StepWait:
+                    return;
+
+                //========================================================== 入口：参数 + 安全检查
+                case NeedleAlignStep.Step0:
+                    {
+                       
+                        // 1) 取本工位当前示教值（每次对针都取最新值，参数页改完立即生效）
+                        s.StartX = B6StartX;
+                        s.StartY = B6StartY;
+                        s.DropZTarget = B6DropZ;
+
+                        // 2) 未示教保护：对针位置 X/Y 全 0 = 没示教，拒绝动作
+                        if (p.CheckPosTaught && s.StartX == 0 && s.StartY == 0)
+                        {
+                            AlignReject(ref g_AutoB6NeedleAlignStep, s, p.Name,
+                                "对针位置未示教（CalbNeedleX/Y 全为 0），流程不执行");
+                            return;
+                        }
+
+                        // 3) 对针下降位保护：必须比安全高度明显低（Z 向上增大、向下为负），否则视为没示教
+                        //    没这一条时，CalbNeedleZ 默认 0 会让 Z 一路跑到最高位，光纤永远压不住针。
+                        if (p.CheckPosTaught && (B6SafeZ - s.DropZTarget) < 0.5)
+                        {
+                            AlignReject(ref g_AutoB6NeedleAlignStep, s, p.Name,
+                                "对针下降 Z 未示教或方向不对（CalbNeedleZ=" + s.DropZTarget.ToString("0.000")
+                                + "，安全高度 WaitZ=" + B6SafeZ.ToString("0.000") + "，应比安全高度低 ≥0.5mm）");
+                            return;
+                        }
+
+                        // 4) 清本次结果（基准值保留）+ 置结束码为"执行中"
+                        s.Result = false;
+                        s.ErrorMsg = "";
+                        s.ClearResult();
+                        s.ClearScan();
+                        s.ResultCode = NeedleAlignResult.Running;
+
+                        // 5) 三轴停稳后才允许动作
+                        if (MainData.RightGlueX.m_bStop && MainData.RightGlueY.m_bStop
+                            && MainData.RightGlueZ.m_bStop)
+                        {
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step1);
+                        }
+                    }
+                    break;
+
+                //========================================================== 1. Z 抬到安全高度
+                case NeedleAlignStep.Step1:
+                    {
+                        if (MainData.RightGlueZ.m_bNormalStop && MainData.RightGlueX.m_bNormalStop
+                            && MainData.RightGlueY.m_bNormalStop)
+                        {
+                            MainData.RightGlueZ.MoveAbsPosBaseAuto(B6SafeZ);
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step2);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step2:
+                    {
+                        if (MainData.RightGlueZ.m_bNormalStop && s.ActionTimer.DelayS(0.2))
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step3);
+                    }
+                    break;
+
+                //========================================================== 2. 先 XY 到对针位置
+                case NeedleAlignStep.Step3:
+                    {
+                        if (MainData.RightGlueX.m_bNormalStop && MainData.RightGlueY.m_bNormalStop)
+                        {
+                            MainData.RightGlueX.MoveAbsPosBaseAuto(s.StartX);
+                            MainData.RightGlueY.MoveAbsPosBaseAuto(s.StartY);
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step4);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step4:
+                    {
+                        if (MainData.RightGlueX.m_bNormalStop && MainData.RightGlueY.m_bNormalStop
+                            && AlignInPos(MainData.RightGlueX, s.StartX, p.PosDeviation)
+                            && AlignInPos(MainData.RightGlueY, s.StartY, p.PosDeviation)
+                            && s.ActionTimer.DelayS(p.InPosWaitS))
+                        {
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step5);
+                        }
+                    }
+                    break;
+
+                //========================================================== 3. 再降 Z 到对针下降位
+                case NeedleAlignStep.Step5:
+                    {
+                        if (MainData.RightGlueZ.m_bNormalStop)
+                        {
+                            MainData.RightGlueZ.MoveAbsPosBaseAuto(s.DropZTarget);
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step6);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step6:
+                    {
+                        if (!(MainData.RightGlueZ.m_bNormalStop
+                              && AlignInPos(MainData.RightGlueZ, s.DropZTarget, p.PosDeviation)
+                              && s.ActionTimer.DelayS(p.InPosWaitS)))
+                            break;
+                        Logger.GetInstance().Info(
+                            p.Name + " 已降到对针位 " + s.DropZTarget.ToString("0.000") + "（起始位光纤 X="
+                            + B6SensorX + "，Y=" + B6SensorY + "；不论有无信号都继续在搜索范围内找针）");
+
+                        s.ScanAxis = 0;                 // 先跑 X 方向
+                        AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step10);
+                    }
+                    break;
+
+                #endregion
+                #region ---------- X 搜索：粗扫 → 二分精化 → 归中（找不到 → Step24 回标称位转 Y，Y 归中后再回扫 X）（Step10~19、Step24）----------
+                //===== 2026-12-27 修改：标题由“小步精化”改回“二分精化”（12-24 改的标题注释保留在下一行）=====
+                // 原注释（2026-12-24）：//========================================================== 4. X 方向：粗扫 + 小步精化 + 归中
+                //========================================================== 4. X 方向：粗扫 + 二分精化 + 归中
+                case NeedleAlignStep.Step10:
+                    {
+                        if (p.XSearchRange <= 0)
+                        {
+                            AlignFail(ref g_AutoB6NeedleAlignStep, s, p.Name, "X 搜索范围必须大于 0");
+                            break;
+                        }
+                        s.ScanStep = p.CoarseStep > 0 ? p.CoarseStep : 0.1;
+                        s.ScanLo = s.StartX - p.XSearchRange;
+                        s.ScanHi = s.StartX + p.XSearchRange;
+                        s.ScanPos = s.ScanLo;
+                        s.ClearScan();
+                        AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step11);
+                    }
+                    break;
+                case NeedleAlignStep.Step11:
+                    {
+                        if (MainData.RightGlueX.m_bNormalStop)
+                        {
+                            MainData.RightGlueX.MoveAbsPosBaseAuto(s.ScanPos);
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step12);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step12:
+                    {
+                        if (MainData.RightGlueX.m_bNormalStop
+                            && AlignInPos(MainData.RightGlueX, s.ScanPos, p.PosDeviation))
+                        {
+                            s.Poses.Add(s.ScanPos);
+                            s.Trigs.Add(B6SensorX);
+                            s.ScanIndex++;
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step13);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step13:
+                    {
+                        double next = s.ScanLo + s.ScanIndex * s.ScanStep;
+                        if (next > s.ScanHi + 1e-9)
+                        {
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step14);
+                        }
+                        else
+                        {
+                            s.ScanPos = next;
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step11);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step14:
+                    {
+                        int runStart, runEnd;
+                        if (!AlignFindRun(s, s.StartX, "X", out runStart, out runEnd))
+                        {
+                            if (s.YCentered)
+                            {
+                                AlignFail(ref g_AutoB6NeedleAlignStep, s, p.Name,
+                                    "X 方向扫描范围内未检测到针（Y 已归中后重扫 X 仍全程无遮挡）");
+                                break;
+                            }
+                            Logger.GetInstance().Info(
+                                p.Name + " X 方向搜索范围[" + s.ScanLo.ToString("0.000") + "~" + s.ScanHi.ToString("0.000")
+                                + "] 内全程无信号：X 回标称位后先转 Y 方向搜索（Y 归中后再回扫 X）");
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step24);
+                            break;
+                        }
+                        s.RunStart = runStart;
+                        s.RunEnd = runEnd;
+
+                        s.RefineEdge = 0;
+                        s.RefineIter = 0;
+                        s.RefA = s.RunStart > 0 ? s.Poses[s.RunStart - 1] : s.Poses[s.RunStart] - s.ScanStep;
+                        s.RefB = s.Poses[s.RunStart];
+                        AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step15);
+                    }
+                    break;
+                case NeedleAlignStep.Step15:
+                    {
+                        if (MainData.RightGlueX.m_bNormalStop)
+                        {
+                            s.RefMid = (s.RefA + s.RefB) / 2;
+                            MainData.RightGlueX.MoveAbsPosBaseAuto(s.RefMid);
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step16);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step16:
+                    {
+                        if (MainData.RightGlueX.m_bNormalStop
+                            && AlignInPos(MainData.RightGlueX, s.RefMid, p.PosDeviation))
+                        {
+                            bool on = B6SensorX;
+                            if (s.RefineEdge == 0)          // 左边界：未遮挡 → 遮挡
+                            {
+                                if (on) s.RefB = s.RefMid;
+                                else s.RefA = s.RefMid;
+                            }
+                            else                            // 右边界：遮挡 → 未遮挡
+                            {
+                                if (on) s.RefA = s.RefMid;
+                                else s.RefB = s.RefMid;
+                            }
+                            s.RefineIter++;
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step17);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step17:
+                    {
+                        double fine = p.FineStep > 0 ? p.FineStep : 0.01;
+                        if (Math.Abs(s.RefB - s.RefA) > fine && s.RefineIter < p.RefineMaxIter)
+                        {
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step15);
+                            break;
+                        }
+
+                        double edge = (s.RefA + s.RefB) / 2;
+                        if (s.RefineEdge == 0)
+                        {
+                            s.NegEdge = edge;
+                            s.RefineEdge = 1;
+                            s.RefineIter = 0;
+                            s.RefA = s.Poses[s.RunEnd];
+                            s.RefB = s.RunEnd < s.Poses.Count - 1
+                                ? s.Poses[s.RunEnd + 1]
+                                : s.Poses[s.RunEnd] + s.ScanStep;
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step15);
+                        }
+                        else
+                        {
+                            s.PosEdge = edge;
+                            s.Width = s.PosEdge - s.NegEdge;
+                            s.Center = (s.NegEdge + s.PosEdge) / 2;
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step18);
+                        }
+                    }
+                    break;
+
+                case NeedleAlignStep.Step18:
+                    {
+                        if (MainData.RightGlueX.m_bNormalStop)
+                        {
+                            MainData.RightGlueX.MoveAbsPosBaseAuto(s.Center);
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step19);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step19:
+                    {
+                        if (MainData.RightGlueX.m_bNormalStop
+                            && AlignInPos(MainData.RightGlueX, s.Center, p.PosDeviation))
+                        {
+                            s.NeedleX = s.Center;
+                            s.NeedleWidthX = s.Width;
+                            s.ScanAxis = 1;                 // 切 Y 方向
+                            //===== 2026-12-29 修改：X 归中后记 XCentered；若 Y 已经先归中（先搜 Y 再回扫 X 的路线），
+                            //      XY 都齐了直接进 Step35 抬 Z 找针尖，否则进 Y 搜索（旧行无条件进 Step25 保留在下面注释里）=====
+                            s.XCentered = true;
+                            Logger.GetInstance().Info(
+                                p.Name + " X 方向归中到 " + s.Center.ToString("0.000") + "（遮挡宽度 " + s.Width.ToString("0.000") + "）");
+                            // AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step25);
+                            if (s.YCentered)
+                            {
+                                AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step35);
+                            }
+                            else
+                            {
+                                AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step25);
+                            }
+                        }
+                    }
+                    break;
+
+                //===== 2026-12-29 新增：X 搜索无结果 → X 先回标称对针位，停稳到位后再进 Y 方向搜索（针头细，起始位可能两路都没信号）=====
+                case NeedleAlignStep.Step24:
+                    {
+                        if (!MainData.RightGlueX.m_bNormalStop) break;     // X 正在回标称位，等它停
+                        if (!AlignInPos(MainData.RightGlueX, s.StartX, p.PosDeviation))
+                        {
+                            Logger.GetInstance().Info(
+                                p.Name + " X 搜索无信号：X 从 " + MainData.RightGlueX.m_NowPosMm.ToString("0.000")
+                                + " 回标称对针位 " + s.StartX.ToString("0.000") + "，到位后转 Y 方向搜索");
+                            MainData.RightGlueX.MoveAbsPosBaseAuto(s.StartX);
+                            break;                                  // 下一拍等 X 停稳到位再进 Step25
+                        }
+                        AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step25);
+                    }
+                    break;
+                #endregion
+
+                #region ---------- Y 搜索：粗扫 → 二分精化 → 归中（X 未归中则归中后回 Step10 重扫 X）（Step25~34）----------
+                //===== 2026-12-27 修改：标题由“小步精化”改回“二分精化”（12-24 改的标题注释保留在下一行）=====
+                // 原注释（2026-12-24）：//========================================================== 5. Y 方向：粗扫 + 小步精化 + 归中
+                //========================================================== 5. Y 方向：粗扫 + 二分精化 + 归中
+                case NeedleAlignStep.Step25:
+                    {
+                        if (p.YSearchRange <= 0)
+                        {
+                            AlignFail(ref g_AutoB6NeedleAlignStep, s, p.Name, "Y 搜索范围必须大于 0");
+                            break;
+                        }
+                        s.ScanStep = p.CoarseStep > 0 ? p.CoarseStep : 0.1;
+                        s.ScanLo = s.StartY - p.YSearchRange;
+                        s.ScanHi = s.StartY + p.YSearchRange;
+                        s.ScanPos = s.ScanLo;
+                        s.ClearScan();
+                        AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step26);
+                    }
+                    break;
+                case NeedleAlignStep.Step26:
+                    {
+                        if (MainData.RightGlueY.m_bNormalStop)
+                        {
+                            MainData.RightGlueY.MoveAbsPosBaseAuto(s.ScanPos);
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step27);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step27:
+                    {
+                        if (MainData.RightGlueY.m_bNormalStop
+                            && AlignInPos(MainData.RightGlueY, s.ScanPos, p.PosDeviation))
+                        {
+                            s.Poses.Add(s.ScanPos);
+                            s.Trigs.Add(B6SensorY);
+                            s.ScanIndex++;
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step28);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step28:
+                    {
+                        double next = s.ScanLo + s.ScanIndex * s.ScanStep;
+                        if (next > s.ScanHi + 1e-9)
+                        {
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step29);
+                        }
+                        else
+                        {
+                            s.ScanPos = next;
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step26);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step29:
+                    {
+                        int runStart, runEnd;
+                        if (!AlignFindRun(s, s.StartY, "Y", out runStart, out runEnd))
+                        {
+                            if (s.XCentered)
+                            {
+                                AlignFail(ref g_AutoB6NeedleAlignStep, s, p.Name, "Y 方向扫描范围内未检测到针（全程无遮挡）");
+                            }
+                            else
+                            {
+                                AlignFail(ref g_AutoB6NeedleAlignStep, s, p.Name,
+                                    "X、Y 方向扫描范围内均未检测到针（全程无遮挡：针头不在光纤检测范围内，或对针下降 Z 不够深）");
+                            }
+                            break;
+                        }
+                        s.RunStart = runStart;
+                        s.RunEnd = runEnd;
+
+                        s.RefineEdge = 0;
+                        s.RefineIter = 0;
+                        s.RefA = s.RunStart > 0 ? s.Poses[s.RunStart - 1] : s.Poses[s.RunStart] - s.ScanStep;
+                        s.RefB = s.Poses[s.RunStart];
+                        AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step30);
+                    }
+                    break;
+                case NeedleAlignStep.Step30:
+                    {
+                        if (MainData.RightGlueY.m_bNormalStop)
+                        {
+                            s.RefMid = (s.RefA + s.RefB) / 2;
+                            MainData.RightGlueY.MoveAbsPosBaseAuto(s.RefMid);
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step31);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step31:
+                    {
+                        if (MainData.RightGlueY.m_bNormalStop
+                            && AlignInPos(MainData.RightGlueY, s.RefMid, p.PosDeviation))
+                        {
+                            bool on = B6SensorY;
+                            if (s.RefineEdge == 0)
+                            {
+                                if (on) s.RefB = s.RefMid;
+                                else s.RefA = s.RefMid;
+                            }
+                            else
+                            {
+                                if (on) s.RefA = s.RefMid;
+                                else s.RefB = s.RefMid;
+                            }
+                            s.RefineIter++;
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step32);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step32:
+                    {
+                        double fine = p.FineStep > 0 ? p.FineStep : 0.01;
+                        if (Math.Abs(s.RefB - s.RefA) > fine && s.RefineIter < p.RefineMaxIter)
+                        {
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step30);
+                            break;
+                        }
+
+                        double edge = (s.RefA + s.RefB) / 2;
+                        if (s.RefineEdge == 0)
+                        {
+                            s.NegEdge = edge;
+                            s.RefineEdge = 1;
+                            s.RefineIter = 0;
+                            s.RefA = s.Poses[s.RunEnd];
+                            s.RefB = s.RunEnd < s.Poses.Count - 1
+                                ? s.Poses[s.RunEnd + 1]
+                                : s.Poses[s.RunEnd] + s.ScanStep;
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step30);
+                        }
+                        else
+                        {
+                            s.PosEdge = edge;
+                            s.Width = s.PosEdge - s.NegEdge;
+                            s.Center = (s.NegEdge + s.PosEdge) / 2;
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step33);
+                        }
+                    }
+                    break;
+
+                case NeedleAlignStep.Step33:
+                    {
+                        if (MainData.RightGlueY.m_bNormalStop)
+                        {
+                            MainData.RightGlueY.MoveAbsPosBaseAuto(s.Center);
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step34);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step34:
+                    {
+                        if (MainData.RightGlueY.m_bNormalStop
+                            && AlignInPos(MainData.RightGlueY, s.Center, p.PosDeviation))
+                        {
+                            s.NeedleY = s.Center;
+                            s.NeedleWidthY = s.Width;
+                            s.YCentered = true;
+                            Logger.GetInstance().Info(
+                                p.Name + " Y 方向归中到 " + s.Center.ToString("0.000") + "（遮挡宽度 " + s.Width.ToString("0.000") + "）");
+                            if (s.XCentered)
+                            {
+                                // XY 都归中 → 开始向上抬 Z 找针尖
+                                AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step35);
+                            }
+                            else
+                            {
+                                Logger.GetInstance().Info(p.Name + " Y 已归中、X 尚未归中：回 X 方向重新搜索");
+                                AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step10);
+                            }
+                        }
+                    }
+                    break;
+
+                #endregion
+                #region ---------- Z 搜索：XY 归中后向上抬 Z 找针尖（Step35~37）----------
+                //========================================================== 6. 中心之后：向上抬 Z 找针尖
+                //  原理：针尖已经对在两路光纤的交叉点上，慢慢往上抬，针尖退出光路时
+                //        两路光纤同时恢复 → 这个高度就是针尖 Z。抬的过程中还没脱离就继续抬。
+                case NeedleAlignStep.Step35:
+                    {
+                        if (!MainData.RightGlueZ.m_bNormalStop) break;
+
+                        s.ZProbeStart = MainData.RightGlueZ.m_NowPosMm;
+                        s.ZProbeLastBlocked = s.ZProbeStart;
+                        s.ZProbeCount = 0;
+
+                        // 还没抬光纤就全脱离了：说明针尖本来就高于光路，直接取当前 Z 并提示
+                        if (B6AllOff)
+                        {
+                            s.NeedleZ = s.ZProbeStart;
+                            Logger.GetInstance().Warning(
+                                p.Name + " 归中后光纤已经全部脱离（当前Z=" + s.ZProbeStart.ToString("0.000")
+                                + "），针尖可能高于光路，请检查对针下降 Z");
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step40);
+                            break;
+                        }
+
+                        AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step36);
+                    }
+                    break;
+                case NeedleAlignStep.Step36:
+                    {
+                        if (!MainData.RightGlueZ.m_bNormalStop) break;
+
+                        double step = p.ProbeStep > 0 ? p.ProbeStep : 0.05;
+                        double next = p.ZUpTarget(s.ZProbeStart, step * (s.ZProbeCount + 1));
+
+                        // 上抬行程保护：抬了 MaxProbeDistance 还脱离不了，说明针太长 / 光路卡住，报 NG
+                        if (p.ZUpTravel(s.ZProbeStart, next) > Math.Abs(p.MaxProbeDistance))
+                        {
+                            AlignFail(ref g_AutoB6NeedleAlignStep, s, p.Name,
+                                "向上抬 Z " + Math.Abs(p.MaxProbeDistance).ToString("0.00")
+                                + "mm 后两路光纤仍未脱离（针尖没有退出光路）");
+                            break;
+                        }
+
+                        s.ZProbeTarget = next;
+                        MainData.RightGlueZ.MoveAbsPosBaseAuto(next);
+                        AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step37);
+                    }
+                    break;
+                case NeedleAlignStep.Step37:
+                    {
+                        if (!(MainData.RightGlueZ.m_bNormalStop
+                              && AlignInPos(MainData.RightGlueZ, s.ZProbeTarget, p.PosDeviation)))
+                            break;
+
+                        if (B6AllOff)
+                        {
+                            // 针尖 Z = "上一处还挡着" 与 "这一处已脱离" 的中点
+                            s.NeedleZ = (s.ZProbeLastBlocked + s.ZProbeTarget) / 2;
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step40);
+                        }
+                        else
+                        {
+                            s.ZProbeLastBlocked = s.ZProbeTarget;
+                            s.ZProbeCount++;
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step36);
+                        }
+                    }
+                    break;
+
+                #endregion
+                #region ---------- 收尾：Z 抬回安全高度 → 算基准/偏差落盘 → 异常收尾（Step40~61）----------
+                //========================================================== 7. 收尾：Z 抬回安全高度
+                case NeedleAlignStep.Step40:
+                    {
+                        if (MainData.RightGlueZ.m_bNormalStop)
+                        {
+                            MainData.RightGlueZ.MoveAbsPosBaseAuto(B6SafeZ);
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step41);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step41:
+                    {
+                        if (MainData.RightGlueZ.m_bNormalStop && s.ActionTimer.DelayS(p.InPosWaitS))
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step50);
+                    }
+                    break;
+
+                //========================================================== 8. 正常结束：算基准与偏差
+                case NeedleAlignStep.Step50:
+                    {
+                        s.Result = true;
+                        s.ErrorMsg = "";
+
+                        // 第一次对针：本次测量值直接成为基准，偏差全 0
+                        bool firstTime = !s.HasBaseline;
+                        if (firstTime)
+                        {
+                            s.BaselineX = s.NeedleX;
+                            s.BaselineY = s.NeedleY;
+                            s.BaselineZ = s.NeedleZ;
+                            s.HasBaseline = true;
+                            s.OffsetX = 0;
+                            s.OffsetY = 0;
+                            s.OffsetZ = 0;
+                            s.OutOfTolerance = false;
+
+                            NeedlePara.SaveBaseline(p.Station, s);       // 落盘，断电/重启后还在
+                            Logger.GetInstance().Info(
+                                p.Name + " 首次对针：已保存基准 X=" + s.BaselineX.ToString("0.000")
+                                + " Y=" + s.BaselineY.ToString("0.000") + " Z=" + s.BaselineZ.ToString("0.000")
+                                + "，偏差全部为 0");
+                        }
+                        else
+                        {
+                            s.OffsetX = s.NeedleX - s.BaselineX;
+                            s.OffsetY = s.NeedleY - s.BaselineY;
+                            s.OffsetZ = s.NeedleZ - s.BaselineZ;
+
+                            s.OutOfTolerance = p.CheckOffsetTolerance
+                                && (Math.Abs(s.OffsetX) > p.OffsetTolerance
+                                 || Math.Abs(s.OffsetY) > p.OffsetTolerance
+                                 || Math.Abs(s.OffsetZ) > p.OffsetTolerance);
+                        }
+
+                        Logger.GetInstance().Info(
+                            p.Name + " 完成：针尖 X=" + s.NeedleX.ToString("0.000")
+                            + " Y=" + s.NeedleY.ToString("0.000") + " Z=" + s.NeedleZ.ToString("0.000")
+                            + "；基准 X=" + s.BaselineX.ToString("0.000")
+                            + " Y=" + s.BaselineY.ToString("0.000") + " Z=" + s.BaselineZ.ToString("0.000")
+                            + "；偏差 X=" + s.OffsetX.ToString("+0.000;-0.000;0.000")
+                            + " Y=" + s.OffsetY.ToString("+0.000;-0.000;0.000")
+                            + " Z=" + s.OffsetZ.ToString("+0.000;-0.000;0.000")
+                            + "；遮挡宽度 X=" + s.NeedleWidthX.ToString("0.000")
+                            + " / Y=" + s.NeedleWidthY.ToString("0.000")
+                            + (s.OutOfTolerance ? "（超差 >" + p.OffsetTolerance.ToString("0.000") + "）" : ""));
+
+                        if (s.OutOfTolerance)
+                        {
+                            string msg = p.Name + " 对针偏差超差：X=" + s.OffsetX.ToString("0.000")
+                                         + " Y=" + s.OffsetY.ToString("0.000") + " Z=" + s.OffsetZ.ToString("0.000")
+                                         + "（阈值 " + p.OffsetTolerance.ToString("0.000") + "mm），请确认针头是否装偏/机构是否松动";
+                            AlarmManager.AddAlarm(msg, level: 2, source: p.Name);
+                            Logger.GetInstance().Warning(msg);
+                        }
+
+                        s.ResultCode = NeedleAlignResult.DoneOK;
+                        s.StepTimer.ReSet();
+                        s.ActionTimer.ReSet();
+                        g_AutoB6NeedleAlignStep = NeedleAlignStep.StepWait;
+                    }
+                    break;
+
+                //========================================================== 9. 异常收尾：抬 Z
+                case NeedleAlignStep.Step60:
+                    {
+                        // Z 还在动时先等它自己停（最多 2s），停稳后再抬到安全高度
+                        if (MainData.RightGlueZ.m_bStop || s.ActionTimer.DelayS(2))
+                        {
+                            MainData.RightGlueZ.MoveAbsPosBaseAuto(B6SafeZ);
+                            AlignEnter(ref g_AutoB6NeedleAlignStep, s, NeedleAlignStep.Step61);
+                        }
+                    }
+                    break;
+                case NeedleAlignStep.Step61:
+                    {
+                        // 抬起到位，或兜底 3 秒后无论是否到位都退出（避免异常时死等）
+                        if (MainData.RightGlueZ.m_bNormalStop || s.ActionTimer.DelayS(3))
+                        {
+                            s.Result = false;
+                            s.ResultCode = NeedleAlignResult.DoneNG;
+                            s.StepTimer.ReSet();
+                            s.ActionTimer.ReSet();
+                            g_AutoB6NeedleAlignStep = NeedleAlignStep.StepWait;
+                        }
+                    }
+                    break;
+                #endregion
+            }
+        }
+
+        #endregion
+
+        #region ================= 共用工具函数（三个工位同一套，只做纯计算 / 统一收尾） =================
+
+        /// <summary>
+        /// 切步骤：同时复位两个定时器（所有步骤跳转都必须走这里，等价于原来的 s.Enter）。
+        /// 步骤变量是 static 字段，所以用 ref 传进来。
+        /// </summary>
+        private static void AlignEnter(ref NeedleAlignStep step, NeedleAlignState s, NeedleAlignStep next)
+        {
+            step = next;
+            s.StepTimer.ReSet();
+            s.ActionTimer.ReSet();
+        }
+
+        /// <summary>轴位置到位判定（反馈位置与指令位置之差在允许偏差内）</summary>
+        private static bool AlignInPos(YKAxis axis, double target, double dev)
+        {
+            return Math.Abs(axis.m_NowPosMm - target) <= Math.Abs(dev);
+        }
+
+        /// <summary>
+        /// 分析粗扫采样，找离标称值最近的遮挡区间。
+        /// 找到 → true 并给出区间下标；没找到 → false（由调用方报 NG 原因，本函数不发报警）。
+        /// </summary>
+        private static bool AlignFindRun(NeedleAlignState s, double nominal, string axisName,
+                                         out int runStart, out int runEnd)
+        {
+            runStart = -1;
+            runEnd = -1;
+            double bestDist = double.MaxValue;
+
+            int i = 0;
+            while (i < s.Trigs.Count)
+            {
+                if (!s.Trigs[i])
+                {
+                    i++;
+                    continue;
+                }
+                int st = i;
+                while (i < s.Trigs.Count && s.Trigs[i])
+                {
+                    i++;
+                }
+                int ed = i - 1;
+
+                double mid = (s.Poses[st] + s.Poses[ed]) / 2;
+                double dist = Math.Abs(mid - nominal);
+                if (dist < bestDist)
+                {
+                    bestDist = dist;
+                    runStart = st;
+                    runEnd = ed;
+                }
+            }
+
+            return runStart >= 0;
+        }
+
+        /// <summary>
+        /// 对针失败统一处理：报警 + 记日志 + 进异常收尾（Step60 抬 Z）。
+        /// </summary>
+        private static void AlignFail(ref NeedleAlignStep step, NeedleAlignState s, string name, string reason)
+        {
+            string msg = name + " 对针失败：" + reason;
+            AlarmManager.AddAlarm(msg, level: 1, source: name);
+            Logger.GetInstance().Error(msg);
+            s.ErrorMsg = msg;
+            s.Result = false;
+            AlignEnter(ref step, s, NeedleAlignStep.Step60);
+        }
+
+        /// <summary>
+        /// 入口条件不满足（未示教 / 参数不对）：一根轴都不动，直接判 NG 回空闲。
+        /// 与 AlignFail 的区别：这里不能走 Step60，因为流程还没开始动，抬 Z 反而多一个动作。
+        /// </summary>
+        private static void AlignReject(ref NeedleAlignStep step, NeedleAlignState s, string name, string reason)
+        {
+            string msg = name + " 对针未执行：" + reason;
+            AlarmManager.AddAlarm(msg, level: 1, source: name);
+            Logger.GetInstance().Error(msg);
+            s.ErrorMsg = msg;
+            s.Result = false;
+            s.ResultCode = NeedleAlignResult.DoneNG;
+            step = NeedleAlignStep.StepWait;
+        }
+
+        #endregion
+    }
+}

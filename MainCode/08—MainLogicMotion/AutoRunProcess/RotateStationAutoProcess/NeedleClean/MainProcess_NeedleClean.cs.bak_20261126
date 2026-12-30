@@ -1,0 +1,430 @@
+﻿using System;
+
+namespace AttachMachine
+{
+    public static partial class MainProcess
+    {
+        // ============================================================================================
+        //  针头自动清洗流程 —— 一套代码，A3 / A6 / B6 三个工位通用
+        // ============================================================================================
+        //  函数签名（只有两个参数，缺一不可）：
+        //      NeedleCleanResult Logic_NeedleClean(NeedleCleanStepObj s, NeedleCleanPara p)
+        //          s = 步骤对象（本工位的运行状态）
+        //          p = 参数对象（本工位的 IO + 机械位置 + 工艺参数）
+        //
+        //  返回：Wait / Running / DoneOK / DoneNG / Skip —— 工位状态机据此推进自己的步骤。
+        //
+        //  动作顺序（与擦针机构的实际动作完全对应）：
+        //      Z 抬起 → XY 到清洗位 → 擦洗块气缸伸出 → Z 下降插入擦洗块
+        //      → 循环{ R 换布面 → Y 正向擦 → Y 反向擦 } × WipeTimes
+        //      → Y 回中心 → Z 抬起（残胶滴落）→ 气缸缩回 → 完成
+        //
+        //  安全设计：
+        //    · 进入前强制关闭"涂脂/点胶开始"输出，擦洗块先退回原点；
+        //    · 三个清洗坐标全为 0 判为未示教，直接报警退出，绝不动作；
+        //    · 每一步都有单步超时（默认 15s），超时 → 报警 + 异常收尾（抬 Z + 退气缸 + 关出胶）；
+        //    · 整机暂停时原地保持且不让超时计时器误报。
+        // ============================================================================================
+
+        #region ================= 三个工位的实例（步骤对象一人一份，参数对象用懒加载避免静态初始化顺序问题） =================
+
+        /// <summary>A3 下层涂脂针清洗 —— 步骤对象</summary>
+        public static NeedleCleanStepObj g_A3NeedleCleanStep = new NeedleCleanStepObj("A3擦针");
+
+        /// <summary>A6 上层涂脂针清洗 —— 步骤对象</summary>
+        public static NeedleCleanStepObj g_A6NeedleCleanStep = new NeedleCleanStepObj("A6擦针");
+
+        /// <summary>B6 点胶针清洗 —— 步骤对象</summary>
+        public static NeedleCleanStepObj g_B6NeedleCleanStep = new NeedleCleanStepObj("B6擦针");
+
+        private static NeedleCleanPara _a3NeedleCleanPara = null;
+        private static NeedleCleanPara _a6NeedleCleanPara = null;
+        private static NeedleCleanPara _b6NeedleCleanPara = null;
+
+        /// <summary>A3 下层涂脂针清洗 —— 参数对象</summary>
+        public static NeedleCleanPara A3NeedleCleanPara
+        {
+            get
+            {
+                if (_a3NeedleCleanPara == null) _a3NeedleCleanPara = NeedleCleanPara.CreateA3();
+                return _a3NeedleCleanPara;
+            }
+        }
+
+        /// <summary>A6 上层涂脂针清洗 —— 参数对象</summary>
+        public static NeedleCleanPara A6NeedleCleanPara
+        {
+            get
+            {
+                if (_a6NeedleCleanPara == null) _a6NeedleCleanPara = NeedleCleanPara.CreateA6();
+                return _a6NeedleCleanPara;
+            }
+        }
+
+        /// <summary>B6 点胶针清洗 —— 参数对象</summary>
+        public static NeedleCleanPara B6NeedleCleanPara
+        {
+            get
+            {
+                if (_b6NeedleCleanPara == null) _b6NeedleCleanPara = NeedleCleanPara.CreateB6();
+                return _b6NeedleCleanPara;
+            }
+        }
+
+        #endregion
+
+        #region ================= 通用流程函数 =================
+
+        /// <summary>
+        /// 针头自动清洗（A3 / A6 / B6 通用）。每个扫描周期调用一次，非阻塞。
+        /// </summary>
+        /// <param name="s">步骤对象：本工位的清洗状态机（每个工位必须独立一份）</param>
+        /// <param name="p">参数对象：本工位的 IO / 机械位置 / 工艺参数</param>
+        public static NeedleCleanResult Logic_NeedleClean(NeedleCleanStepObj s, NeedleCleanPara p)
+        {
+            if (s == null || p == null) return NeedleCleanResult.Wait;
+
+            //------------------------------------------------------------------ 参数完整性保护
+            if (p.AxisX == null || p.AxisY == null || p.AxisZ == null)
+            {
+                string msg = $"{p.Name} 参数对象不完整（X/Y/Z 轴对象为空）";
+                AlarmManager.AddAlarm(msg, level: 1, source: p.Name);
+                Logger.GetInstance().Error(msg);
+                s.ErrorMsg = msg;
+                s.Step = NeedleCleanStep.StepWait;
+                return NeedleCleanResult.DoneNG;
+            }
+
+            //------------------------------------------------------------------ 整机暂停：原地保持
+            if (Logic.MachinePauseFlag)
+            {
+                s.StepTimer.ReSet();        // 暂停期间不计超时，避免恢复后误报警
+                return NeedleCleanResult.Running;
+            }
+
+            //------------------------------------------------------------------ 整机停止：直接走异常收尾
+            //  手动调试模式（界面"一键清洗"）下整机本来就是停止状态，StopFlag 也可能是清料残留的 true，
+            //  这时候不能把流程掐掉，否则手动一次都跑不完。
+            if (!s.ManualMode && Logic.MachineStopFlag && s.Step != NeedleCleanStep.StepWait)
+            {
+                s.ErrorMsg = $"{p.Name} 整机停止，流程中断";
+                s.Enter(NeedleCleanStep.Step50);
+            }
+
+            //------------------------------------------------------------------ 单步超时监控
+            if (s.Step != NeedleCleanStep.StepWait
+                && s.Step != NeedleCleanStep.Step20
+                && s.Step != NeedleCleanStep.Step50
+                && s.Step != NeedleCleanStep.Step51)
+            {
+                if (s.StepTimer.DelayS(p.StepTimeoutS))
+                {
+                    string msg = $"{p.Name} 超时：卡在 {(int)s.Step} 步（>{p.StepTimeoutS}s）";
+                    AlarmManager.AddAlarm(msg, level: 1, source: p.Name);
+                    Logger.GetInstance().Error(msg);
+                    s.ErrorMsg = msg;
+                    s.Enter(NeedleCleanStep.Step50);
+                }
+            }
+
+            switch (s.Step)
+            {
+                //========================================================== 空闲
+                case NeedleCleanStep.StepWait:
+                    return NeedleCleanResult.Wait;
+
+                //========================================================== 入口：参数 + 前置安全 + 计数策略
+                case NeedleCleanStep.Step0:
+                    {
+                        // 1) 刷新位置（每次清洗都取最新的示教值，参数界面改完立即生效）
+                        p.RefreshPos();
+
+                        // 2) 未示教保护：三个清洗坐标全 0 = 没示教，拒绝动作（防止针头直接扎下去）
+                        if (p.CheckPosTaught && p.CleanX == 0 && p.CleanY == 0 && p.CleanZ == 0)
+                        {
+                            string msg = $"{p.Name} 清洗位未示教（CleanNeedleX/Y/Z 全为 0），流程不执行";
+                            AlarmManager.AddAlarm(msg, level: 1, source: p.Name);
+                            Logger.GetInstance().Error(msg);
+                            s.ErrorMsg = msg;
+                            s.Result = false;
+                            s.Step = NeedleCleanStep.StepWait;
+                            return NeedleCleanResult.DoneNG;
+                        }
+
+                        // 3) 计数策略：每 CleanEveryN 次申请才真洗一次（CleanEveryN = 1 → 每次都洗）
+                        //    手动模式下按一次就洗一次，不走节流
+                        s.RequestCount++;
+                        if (!s.ManualMode && p.CleanEveryN > 1 && ((s.RequestCount - 1) % p.CleanEveryN) != 0)
+                        {
+                            s.Step = NeedleCleanStep.StepWait;
+                            return NeedleCleanResult.Skip;
+                        }
+
+                        // 4) 前置安全：出胶输出关闭、擦洗块退回原点
+                        if (p.OutDispenseStart != null) Logic.SetOutPutOff(p.OutDispenseStart);
+                        if (p.WipeCyl != null) p.WipeCyl.CylMoveToM(false);
+
+                        s.WipeLoop = 0;
+                        s.Dir = 1;
+                        s.Result = false;
+
+                        // 5) 三轴停稳后才允许动作（轴还在动时切步骤会抢动作）
+                        if (p.AxisX.m_bStop && p.AxisY.m_bStop && p.AxisZ.m_bStop)
+                            s.Enter(NeedleCleanStep.Step1);
+                    }
+                    break;
+
+                //========================================================== 1. Z 抬到安全高度
+                case NeedleCleanStep.Step1:
+                    {
+                        if (p.AxisZ.m_bNormalStop && p.AxisX.m_bNormalStop && p.AxisY.m_bNormalStop)
+                        {
+                            p.AxisZ.MoveAbsPosBaseAuto(p.SafeZ);
+                            s.Enter(NeedleCleanStep.Step2);
+                        }
+                    }
+                    break;
+                case NeedleCleanStep.Step2:
+                    {
+                        // 要求 Z 抬起到位后才允许 X/Y 移动（DelayS 用来看门狗式确认，防"指令刚下发/状态未刷新"就过站）
+                        if (p.AxisZ.m_bNormalStop && s.ActionTimer.DelayS(0.2))
+                            s.Enter(NeedleCleanStep.Step3);
+                    }
+                    break;
+
+                //========================================================== 2. X/Y 到清洗位上方
+                case NeedleCleanStep.Step3:
+                    {
+                        if (p.AxisX.m_bNormalStop && p.AxisY.m_bNormalStop)
+                        {
+                            p.AxisX.MoveAbsPosBaseAuto(p.CleanX);
+                            p.AxisY.MoveAbsPosBaseAuto(p.CleanY);
+                            s.Enter(NeedleCleanStep.Step4);
+                        }
+                    }
+                    break;
+                case NeedleCleanStep.Step4:
+                    {
+                        if (p.AxisX.m_bNormalStop && p.AxisY.m_bNormalStop && s.ActionTimer.DelayS(p.InPosWaitS))
+                            s.Enter(NeedleCleanStep.Step5);
+                    }
+                    break;
+
+                //========================================================== 3. 擦洗块气缸伸出
+                case NeedleCleanStep.Step5:
+                    {
+                        if (p.WipeCyl != null) p.WipeCyl.CylMoveToM(true);
+                        s.Enter(NeedleCleanStep.Step6);
+                    }
+                    break;
+                case NeedleCleanStep.Step6:
+                    {
+                        if (NeedleCleanCylInPos(p, true) && s.ActionTimer.DelayS(p.CylWaitS))
+                            s.Enter(NeedleCleanStep.Step7);
+                    }
+                    break;
+
+                //========================================================== 4. Z 下降，针头插入擦洗块
+                case NeedleCleanStep.Step7:
+                    {
+                        if (p.AxisZ.m_bNormalStop)
+                        {
+                            p.AxisZ.MoveAbsPosBaseAuto(p.CleanZ);
+                            s.Enter(NeedleCleanStep.Step8);
+                        }
+                    }
+                    break;
+                case NeedleCleanStep.Step8:
+                    {
+                        if (p.AxisZ.m_bNormalStop && s.ActionTimer.DelayS(p.InPosWaitS))
+                        {
+                            s.WipeLoop = 0;
+                            s.Dir = 1;
+                            s.Enter(NeedleCleanStep.Step9);
+                        }
+                    }
+                    break;
+
+                //========================================================== 5. 往复擦洗（换面 → Y 去 → Y 回）
+                case NeedleCleanStep.Step9:         // 换布面
+                    {
+                        if (p.AxisR != null && p.SwapAngleR != 0)
+                            p.AxisR.MoveRelPosBaseAuto(p.SwapAngleR * s.Dir);
+                        s.Enter(NeedleCleanStep.Step10);
+                    }
+                    break;
+                case NeedleCleanStep.Step10:        // 等换面到位 → Y 去程
+                    {
+                        if (p.AxisR == null || p.AxisR.m_bNormalStop)
+                        {
+                            p.AxisY.MoveAbsPosBaseAuto(p.CleanY + p.WipeSpanY * s.Dir);
+                            s.Enter(NeedleCleanStep.Step11);
+                        }
+                    }
+                    break;
+                case NeedleCleanStep.Step11:        // 等 Y 去程到位 → Y 回程
+                    {
+                        if (p.AxisY.m_bNormalStop)
+                        {
+                            p.AxisY.MoveAbsPosBaseAuto(p.CleanY - p.WipeSpanY * s.Dir);
+                            s.Enter(NeedleCleanStep.Step12);
+                        }
+                    }
+                    break;
+                case NeedleCleanStep.Step12:        // 等 Y 回程到位 → 计数
+                    {
+                        if (p.AxisY.m_bNormalStop)
+                        {
+                            s.WipeLoop++;
+                            if (s.WipeLoop < p.WipeTimes)
+                            {
+                                s.Dir = -s.Dir;
+                                s.Enter(NeedleCleanStep.Step9);     // 再换一次面，再擦一遍
+                            }
+                            else
+                            {
+                                s.Enter(NeedleCleanStep.Step13);
+                            }
+                        }
+                    }
+                    break;
+
+                //========================================================== 6. 收尾：Y 回中心 → Z 抬起 → 气缸缩回
+                case NeedleCleanStep.Step13:
+                    {
+                        if (p.AxisY.m_bNormalStop)
+                        {
+                            p.AxisY.MoveAbsPosBaseAuto(p.CleanY);
+                            s.Enter(NeedleCleanStep.Step14);
+                        }
+                    }
+                    break;
+                case NeedleCleanStep.Step14:
+                    {
+                        if (p.AxisY.m_bNormalStop)
+                        {
+                            p.AxisZ.MoveAbsPosBaseAuto(p.SafeZ);
+                            s.Enter(NeedleCleanStep.Step15);
+                        }
+                    }
+                    break;
+                case NeedleCleanStep.Step15:
+                    {
+                        if (p.AxisZ.m_bNormalStop && s.ActionTimer.DelayS(p.DropWaitS))
+                            s.Enter(NeedleCleanStep.Step16);
+                    }
+                    break;
+                case NeedleCleanStep.Step16:
+                    {
+                        if (p.WipeCyl != null) p.WipeCyl.CylMoveToM(false);
+                        s.Enter(NeedleCleanStep.Step17);
+                    }
+                    break;
+                case NeedleCleanStep.Step17:
+                    {
+                        if (NeedleCleanCylInPos(p, false) && s.ActionTimer.DelayS(p.CylWaitS))
+                            s.Enter(NeedleCleanStep.Step20);
+                    }
+                    break;
+
+                //========================================================== 7. 正常结束
+                case NeedleCleanStep.Step20:
+                    {
+                        s.Result = true;
+                        s.ErrorMsg = "";
+                        s.Step = NeedleCleanStep.StepWait;
+                        Logger.GetInstance().Info($"{p.Name} 完成：往复 {s.WipeLoop} 次");
+                        return NeedleCleanResult.DoneOK;
+                    }
+
+                //========================================================== 8. 异常收尾：关出胶 + 退气缸 + 抬 Z
+                case NeedleCleanStep.Step50:
+                    {
+                        if (p.OutDispenseStart != null) Logic.SetOutPutOff(p.OutDispenseStart);
+                        if (p.WipeCyl != null) p.WipeCyl.CylMoveToM(false);
+
+                        // Z 还在动时先等它自己停（最多 2s），停稳后再抬到安全高度
+                        if (p.AxisZ.m_bStop || s.ActionTimer.DelayS(2))
+                        {
+                            p.AxisZ.MoveAbsPosBaseAuto(p.SafeZ);
+                            s.Enter(NeedleCleanStep.Step51);
+                        }
+                    }
+                    break;
+                case NeedleCleanStep.Step51:
+                    {
+                        // 抬起到位，或兜底 3 秒后无论是否到位都退出（避免异常时死等）
+                        if (p.AxisZ.m_bNormalStop || s.ActionTimer.DelayS(3))
+                        {
+                            s.Result = false;
+                            s.Step = NeedleCleanStep.StepWait;
+                            return NeedleCleanResult.DoneNG;
+                        }
+                    }
+                    break;
+            }
+
+            return NeedleCleanResult.Running;
+        }
+
+        /// <summary>
+        /// 擦洗块气缸是否到位（想做通用流程，气缸的对象也可能为 null / 无磁性开关）。
+        /// </summary>
+        /// <param name="p">参数对象</param>
+        /// <param name="wantExtend">true = 等伸出（动点），false = 等缩回（原点）</param>
+        private static bool NeedleCleanCylInPos(NeedleCleanPara p, bool wantExtend)
+        {
+            if (p.WipeCyl == null) return true;
+            if (!p.UseCylSensor) return true;
+            if (p.WipeCyl.InputO == null || p.WipeCyl.InputM == null) return true;
+
+            return wantExtend ? p.WipeCyl.CheckCylinderStsM() : p.WipeCyl.CheckCylinderStsO();
+        }
+
+        #endregion
+
+        #region ================= 调用约定（本文件不接入任何工位状态机，仅供调用方参考） =================
+
+        //  当前状态：三个工位（A3 / A6 / B6）的状态机里都还没有插入清洗步骤，
+        //  本流程处于"随时可单独测试"状态，不影响现有自动逻辑。
+        //  单独测试请用同目录的 NeedleClean_Test.cs（DumpPara / RunOnce / Start+Tick 三种用法）。
+        //
+        //  将来要接进工位时的写法（以 A3 为例，在点胶/涂脂完成之后、写结果之前）：
+        //  Step18 只负责启动一次；Step19 每拍推进并判断返回码。
+        //
+        //      case AutoStationStep.Step18:                    // 启动清洗子流程
+        //          {
+        //              g_A3NeedleCleanStep.Start();            // 已在运行则自动忽略，可安全重复调用
+        //              g_AutoA3GlueStep = AutoStationStep.Step19;
+        //          }
+        //          break;
+        //
+        //      case AutoStationStep.Step19:                    // 每拍推进清洗
+        //          {
+        //              NeedleCleanResult nc = Logic_NeedleClean(g_A3NeedleCleanStep, A3NeedleCleanPara);
+        //              switch (nc)
+        //              {
+        //                  case NeedleCleanResult.DoneOK:
+        //                  case NeedleCleanResult.Skip:        // 按"每 N 个洗一次"策略跳过 → 直接往下走
+        //                      g_AutoA3GlueStep = AutoStationStep.Step20;
+        //                      break;
+        //                  case NeedleCleanResult.DoneNG:      // 清洗失败：报工位 NG，但不能卡住节拍
+        //                      TableA[3].NG = true;
+        //                      g_AutoA3GlueStep = AutoStationStep.Step20;
+        //                      break;
+        //              }
+        //          }
+        //          break;
+        //
+        //  A6：把 g_A3NeedleCleanStep / A3NeedleCleanPara 换成 g_A6NeedleCleanStep / A6NeedleCleanPara，
+        //      TableA[3] 换成 TableA[6]；
+        //  B6：换成 g_B6NeedleCleanStep / B6NeedleCleanPara，TableB[6]。
+        //
+        //  急停 / 回零 / 清料时，在统一复位处补三行：
+        //      g_A3NeedleCleanStep.Reset();
+        //      g_A6NeedleCleanStep.Reset();
+        //      g_B6NeedleCleanStep.Reset();
+
+        #endregion
+    }
+}

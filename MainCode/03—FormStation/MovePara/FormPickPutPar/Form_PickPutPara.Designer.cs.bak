@@ -1,0 +1,921 @@
+﻿
+namespace AttachMachine
+{
+    partial class Form_PickPutPara
+    {
+        /// <summary>
+        /// Required designer variable.
+        /// </summary>
+        private System.ComponentModel.IContainer components = null;
+
+        /// <summary>
+        /// Clean up any resources being used.
+        /// </summary>
+        /// <param name="disposing">true if managed resources should be disposed; otherwise, false.</param>
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && (components != null))
+            {
+                components.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+
+        #region Windows Form Designer generated code
+
+        /// <summary>
+        /// Required method for Designer support - do not modify
+        /// the contents of this method with the code editor.
+        /// </summary>
+        private void InitializeComponent()
+        {
+            this.components = new System.ComponentModel.Container();
+            this.lblA_Title = new DevComponents.DotNetBar.LabelX();
+            this.lblA_数据 = new DevComponents.DotNetBar.LabelX();
+            this.lblA_获取 = new DevComponents.DotNetBar.LabelX();
+            this.lblA_外壳取料Z = new DevComponents.DotNetBar.LabelX();
+            this.dinA_外壳取料Z = new DevComponents.Editors.DoubleInput();
+            this.btA_外壳取料Z = new DevComponents.DotNetBar.ButtonX();
+            this.lblA_G2放料Z = new DevComponents.DotNetBar.LabelX();
+            this.dinA_G2放料Z = new DevComponents.Editors.DoubleInput();
+            this.btA_G2放料Z = new DevComponents.DotNetBar.ButtonX();
+            this.lblA_G3放料Z = new DevComponents.DotNetBar.LabelX();
+            this.dinA_G3放料Z = new DevComponents.Editors.DoubleInput();
+            this.btA_G3放料Z = new DevComponents.DotNetBar.ButtonX();
+            this.lblA_中转放料Z = new DevComponents.DotNetBar.LabelX();
+            this.dinA_中转放料Z = new DevComponents.Editors.DoubleInput();
+            this.btA_中转放料Z = new DevComponents.DotNetBar.ButtonX();
+            this.tableLayoutPanelA = new System.Windows.Forms.TableLayoutPanel();
+            this.lblB_Title = new DevComponents.DotNetBar.LabelX();
+            this.lblB_数据 = new DevComponents.DotNetBar.LabelX();
+            this.lblB_获取 = new DevComponents.DotNetBar.LabelX();
+            this.lblB_中转取料Z = new DevComponents.DotNetBar.LabelX();
+            this.dinB_中转取料Z = new DevComponents.Editors.DoubleInput();
+            this.btB_中转取料Z = new DevComponents.DotNetBar.ButtonX();
+            this.lblB_G3放料Z = new DevComponents.DotNetBar.LabelX();
+            this.dinB_G3放料Z = new DevComponents.Editors.DoubleInput();
+            this.btB_G3放料Z = new DevComponents.DotNetBar.ButtonX();
+            this.lblB_成品放料Z = new DevComponents.DotNetBar.LabelX();
+            this.dinB_成品放料Z = new DevComponents.Editors.DoubleInput();
+            this.btB_成品放料Z = new DevComponents.DotNetBar.ButtonX();
+            this.lblB_盖子取料Z = new DevComponents.DotNetBar.LabelX();
+            this.dinB_盖子取料Z = new DevComponents.Editors.DoubleInput();
+            this.btB_盖子取料Z = new DevComponents.DotNetBar.ButtonX();
+            this.tableLayoutPanelB = new System.Windows.Forms.TableLayoutPanel();
+            this.lblName = new DevComponents.DotNetBar.LabelX();
+            this.txtName = new System.Windows.Forms.TextBox();
+            this.tableLayoutPanelName = new System.Windows.Forms.TableLayoutPanel();
+            this.lblPath = new DevComponents.DotNetBar.LabelX();
+            this.btnRead = new DevComponents.DotNetBar.ButtonX();
+            this.btnDefault = new DevComponents.DotNetBar.ButtonX();
+            this.btnSave = new DevComponents.DotNetBar.ButtonX();
+            this.panel_Axis = new System.Windows.Forms.Panel();
+            this.timer1 = new System.Windows.Forms.Timer(this.components);
+            ((System.ComponentModel.ISupportInitialize)(this.dinA_外壳取料Z)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.dinA_G2放料Z)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.dinA_G3放料Z)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.dinA_中转放料Z)).BeginInit();
+            this.tableLayoutPanelA.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.dinB_中转取料Z)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.dinB_G3放料Z)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.dinB_成品放料Z)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.dinB_盖子取料Z)).BeginInit();
+            this.tableLayoutPanelB.SuspendLayout();
+            this.tableLayoutPanelName.SuspendLayout();
+            this.SuspendLayout();
+            // 
+            // lblA_Title
+            // 
+            this.lblA_Title.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblA_Title.BackColor = System.Drawing.Color.Transparent;
+            // 
+            // 
+            // 
+            this.lblA_Title.BackgroundStyle.BackColor = System.Drawing.Color.Transparent;
+            this.lblA_Title.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.lblA_Title.Font = new System.Drawing.Font("宋体", 9F);
+            this.lblA_Title.ForeColor = System.Drawing.Color.Black;
+            this.lblA_Title.Location = new System.Drawing.Point(4, 4);
+            this.lblA_Title.Name = "lblA_Title";
+            this.lblA_Title.Size = new System.Drawing.Size(120, 17);
+            this.lblA_Title.TabIndex = 100;
+            this.lblA_Title.Text = "A侧取放料Z";
+            this.lblA_Title.TextAlignment = System.Drawing.StringAlignment.Far;
+            // 
+            // lblA_数据
+            // 
+            this.lblA_数据.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblA_数据.BackColor = System.Drawing.Color.Transparent;
+            // 
+            // 
+            // 
+            this.lblA_数据.BackgroundStyle.BackColor = System.Drawing.Color.Transparent;
+            this.lblA_数据.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.lblA_数据.Font = new System.Drawing.Font("宋体", 9F);
+            this.lblA_数据.ForeColor = System.Drawing.Color.Black;
+            this.lblA_数据.Location = new System.Drawing.Point(4, 28);
+            this.lblA_数据.Name = "lblA_数据";
+            this.lblA_数据.Size = new System.Drawing.Size(120, 22);
+            this.lblA_数据.TabIndex = 100;
+            this.lblA_数据.Text = "数据：";
+            this.lblA_数据.TextAlignment = System.Drawing.StringAlignment.Far;
+            // 
+            // lblA_获取
+            // 
+            this.lblA_获取.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblA_获取.BackColor = System.Drawing.Color.Transparent;
+            // 
+            // 
+            // 
+            this.lblA_获取.BackgroundStyle.BackColor = System.Drawing.Color.Transparent;
+            this.lblA_获取.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.lblA_获取.Font = new System.Drawing.Font("宋体", 8F);
+            this.lblA_获取.ForeColor = System.Drawing.Color.Black;
+            this.lblA_获取.Location = new System.Drawing.Point(4, 58);
+            this.lblA_获取.Name = "lblA_获取";
+            this.lblA_获取.Size = new System.Drawing.Size(120, 16);
+            this.lblA_获取.TabIndex = 100;
+            this.lblA_获取.Text = "获取当前位置";
+            this.lblA_获取.TextAlignment = System.Drawing.StringAlignment.Far;
+            // 
+            // lblA_外壳取料Z
+            // 
+            this.lblA_外壳取料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblA_外壳取料Z.BackColor = System.Drawing.Color.Transparent;
+            // 
+            // 
+            // 
+            this.lblA_外壳取料Z.BackgroundStyle.BackColor = System.Drawing.Color.Transparent;
+            this.lblA_外壳取料Z.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.lblA_外壳取料Z.Font = new System.Drawing.Font("宋体", 9F);
+            this.lblA_外壳取料Z.ForeColor = System.Drawing.Color.Black;
+            this.lblA_外壳取料Z.Location = new System.Drawing.Point(131, 4);
+            this.lblA_外壳取料Z.Name = "lblA_外壳取料Z";
+            this.lblA_外壳取料Z.Size = new System.Drawing.Size(114, 17);
+            this.lblA_外壳取料Z.TabIndex = 100;
+            this.lblA_外壳取料Z.Text = "外壳取料Z";
+            this.lblA_外壳取料Z.TextAlignment = System.Drawing.StringAlignment.Center;
+            this.lblA_外壳取料Z.Click += new System.EventHandler(this.lblA_外壳取料Z_Click);
+            // 
+            // dinA_外壳取料Z
+            // 
+            this.dinA_外壳取料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.dinA_外壳取料Z.BackColor = System.Drawing.Color.White;
+            // 
+            // 
+            // 
+            this.dinA_外壳取料Z.BackgroundStyle.BackColor = System.Drawing.SystemColors.ActiveCaption;
+            this.dinA_外壳取料Z.BackgroundStyle.Class = "DateTimeInputBackground";
+            this.dinA_外壳取料Z.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.dinA_外壳取料Z.ButtonFreeText.Checked = true;
+            this.dinA_外壳取料Z.ButtonFreeText.Shortcut = DevComponents.DotNetBar.eShortcut.F2;
+            this.dinA_外壳取料Z.DisplayFormat = "0.000";
+            this.dinA_外壳取料Z.ForeColor = System.Drawing.Color.Black;
+            this.dinA_外壳取料Z.FreeTextEntryMode = true;
+            this.dinA_外壳取料Z.Increment = 1D;
+            this.dinA_外壳取料Z.InputHorizontalAlignment = DevComponents.Editors.eHorizontalAlignment.Center;
+            this.dinA_外壳取料Z.Location = new System.Drawing.Point(131, 28);
+            this.dinA_外壳取料Z.MaxValue = 999999D;
+            this.dinA_外壳取料Z.MinValue = -999999D;
+            this.dinA_外壳取料Z.Name = "dinA_外壳取料Z";
+            this.dinA_外壳取料Z.Size = new System.Drawing.Size(114, 25);
+            this.dinA_外壳取料Z.TabIndex = 204;
+            // 
+            // btA_外壳取料Z
+            // 
+            this.btA_外壳取料Z.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
+            this.btA_外壳取料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.btA_外壳取料Z.Checked = true;
+            this.btA_外壳取料Z.ColorTable = DevComponents.DotNetBar.eButtonColor.Flat;
+            this.btA_外壳取料Z.Location = new System.Drawing.Point(131, 58);
+            this.btA_外壳取料Z.Name = "btA_外壳取料Z";
+            this.btA_外壳取料Z.Size = new System.Drawing.Size(114, 16);
+            this.btA_外壳取料Z.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
+            this.btA_外壳取料Z.SymbolSize = 12F;
+            this.btA_外壳取料Z.TabIndex = 202;
+            this.btA_外壳取料Z.Text = "写入";
+            this.btA_外壳取料Z.Click += new System.EventHandler(this.btA_外壳取料Z_Click);
+            // 
+            // lblA_G2放料Z
+            // 
+            this.lblA_G2放料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblA_G2放料Z.BackColor = System.Drawing.Color.Transparent;
+            // 
+            // 
+            // 
+            this.lblA_G2放料Z.BackgroundStyle.BackColor = System.Drawing.Color.Transparent;
+            this.lblA_G2放料Z.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.lblA_G2放料Z.Font = new System.Drawing.Font("宋体", 9F);
+            this.lblA_G2放料Z.ForeColor = System.Drawing.Color.Black;
+            this.lblA_G2放料Z.Location = new System.Drawing.Point(252, 4);
+            this.lblA_G2放料Z.Name = "lblA_G2放料Z";
+            this.lblA_G2放料Z.Size = new System.Drawing.Size(114, 17);
+            this.lblA_G2放料Z.TabIndex = 100;
+            this.lblA_G2放料Z.Text = "G2放料Z";
+            this.lblA_G2放料Z.TextAlignment = System.Drawing.StringAlignment.Center;
+            this.lblA_G2放料Z.Click += new System.EventHandler(this.lblA_G2放料Z_Click);
+            // 
+            // dinA_G2放料Z
+            // 
+            this.dinA_G2放料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.dinA_G2放料Z.BackColor = System.Drawing.Color.White;
+            // 
+            // 
+            // 
+            this.dinA_G2放料Z.BackgroundStyle.BackColor = System.Drawing.SystemColors.ActiveCaption;
+            this.dinA_G2放料Z.BackgroundStyle.Class = "DateTimeInputBackground";
+            this.dinA_G2放料Z.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.dinA_G2放料Z.ButtonFreeText.Checked = true;
+            this.dinA_G2放料Z.ButtonFreeText.Shortcut = DevComponents.DotNetBar.eShortcut.F2;
+            this.dinA_G2放料Z.DisplayFormat = "0.000";
+            this.dinA_G2放料Z.ForeColor = System.Drawing.Color.Black;
+            this.dinA_G2放料Z.FreeTextEntryMode = true;
+            this.dinA_G2放料Z.Increment = 1D;
+            this.dinA_G2放料Z.InputHorizontalAlignment = DevComponents.Editors.eHorizontalAlignment.Center;
+            this.dinA_G2放料Z.Location = new System.Drawing.Point(252, 28);
+            this.dinA_G2放料Z.MaxValue = 999999D;
+            this.dinA_G2放料Z.MinValue = -999999D;
+            this.dinA_G2放料Z.Name = "dinA_G2放料Z";
+            this.dinA_G2放料Z.Size = new System.Drawing.Size(114, 25);
+            this.dinA_G2放料Z.TabIndex = 204;
+            // 
+            // btA_G2放料Z
+            // 
+            this.btA_G2放料Z.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
+            this.btA_G2放料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.btA_G2放料Z.Checked = true;
+            this.btA_G2放料Z.ColorTable = DevComponents.DotNetBar.eButtonColor.Flat;
+            this.btA_G2放料Z.Location = new System.Drawing.Point(252, 58);
+            this.btA_G2放料Z.Name = "btA_G2放料Z";
+            this.btA_G2放料Z.Size = new System.Drawing.Size(114, 16);
+            this.btA_G2放料Z.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
+            this.btA_G2放料Z.SymbolSize = 12F;
+            this.btA_G2放料Z.TabIndex = 202;
+            this.btA_G2放料Z.Text = "写入";
+            this.btA_G2放料Z.Click += new System.EventHandler(this.btA_G2放料Z_Click);
+            // 
+            // lblA_G3放料Z
+            // 
+            this.lblA_G3放料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblA_G3放料Z.BackColor = System.Drawing.Color.Transparent;
+            // 
+            // 
+            // 
+            this.lblA_G3放料Z.BackgroundStyle.BackColor = System.Drawing.Color.Transparent;
+            this.lblA_G3放料Z.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.lblA_G3放料Z.Font = new System.Drawing.Font("宋体", 9F);
+            this.lblA_G3放料Z.ForeColor = System.Drawing.Color.Black;
+            this.lblA_G3放料Z.Location = new System.Drawing.Point(373, 4);
+            this.lblA_G3放料Z.Name = "lblA_G3放料Z";
+            this.lblA_G3放料Z.Size = new System.Drawing.Size(114, 17);
+            this.lblA_G3放料Z.TabIndex = 100;
+            this.lblA_G3放料Z.Text = "G3放料Z";
+            this.lblA_G3放料Z.TextAlignment = System.Drawing.StringAlignment.Center;
+            this.lblA_G3放料Z.Click += new System.EventHandler(this.lblA_G3放料Z_Click);
+            // 
+            // dinA_G3放料Z
+            // 
+            this.dinA_G3放料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.dinA_G3放料Z.BackColor = System.Drawing.Color.White;
+            // 
+            // 
+            // 
+            this.dinA_G3放料Z.BackgroundStyle.BackColor = System.Drawing.SystemColors.ActiveCaption;
+            this.dinA_G3放料Z.BackgroundStyle.Class = "DateTimeInputBackground";
+            this.dinA_G3放料Z.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.dinA_G3放料Z.ButtonFreeText.Checked = true;
+            this.dinA_G3放料Z.ButtonFreeText.Shortcut = DevComponents.DotNetBar.eShortcut.F2;
+            this.dinA_G3放料Z.DisplayFormat = "0.000";
+            this.dinA_G3放料Z.ForeColor = System.Drawing.Color.Black;
+            this.dinA_G3放料Z.FreeTextEntryMode = true;
+            this.dinA_G3放料Z.Increment = 1D;
+            this.dinA_G3放料Z.InputHorizontalAlignment = DevComponents.Editors.eHorizontalAlignment.Center;
+            this.dinA_G3放料Z.Location = new System.Drawing.Point(373, 28);
+            this.dinA_G3放料Z.MaxValue = 999999D;
+            this.dinA_G3放料Z.MinValue = -999999D;
+            this.dinA_G3放料Z.Name = "dinA_G3放料Z";
+            this.dinA_G3放料Z.Size = new System.Drawing.Size(114, 25);
+            this.dinA_G3放料Z.TabIndex = 204;
+            // 
+            // btA_G3放料Z
+            // 
+            this.btA_G3放料Z.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
+            this.btA_G3放料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.btA_G3放料Z.Checked = true;
+            this.btA_G3放料Z.ColorTable = DevComponents.DotNetBar.eButtonColor.Flat;
+            this.btA_G3放料Z.Location = new System.Drawing.Point(373, 58);
+            this.btA_G3放料Z.Name = "btA_G3放料Z";
+            this.btA_G3放料Z.Size = new System.Drawing.Size(114, 16);
+            this.btA_G3放料Z.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
+            this.btA_G3放料Z.SymbolSize = 12F;
+            this.btA_G3放料Z.TabIndex = 202;
+            this.btA_G3放料Z.Text = "写入";
+            this.btA_G3放料Z.Click += new System.EventHandler(this.btA_G3放料Z_Click);
+            // 
+            // lblA_中转放料Z
+            // 
+            this.lblA_中转放料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblA_中转放料Z.BackColor = System.Drawing.Color.Transparent;
+            // 
+            // 
+            // 
+            this.lblA_中转放料Z.BackgroundStyle.BackColor = System.Drawing.Color.Transparent;
+            this.lblA_中转放料Z.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.lblA_中转放料Z.Font = new System.Drawing.Font("宋体", 9F);
+            this.lblA_中转放料Z.ForeColor = System.Drawing.Color.Black;
+            this.lblA_中转放料Z.Location = new System.Drawing.Point(494, 4);
+            this.lblA_中转放料Z.Name = "lblA_中转放料Z";
+            this.lblA_中转放料Z.Size = new System.Drawing.Size(114, 17);
+            this.lblA_中转放料Z.TabIndex = 100;
+            this.lblA_中转放料Z.Text = "中转放料Z";
+            this.lblA_中转放料Z.TextAlignment = System.Drawing.StringAlignment.Center;
+            this.lblA_中转放料Z.Click += new System.EventHandler(this.lblA_中转放料Z_Click);
+            // 
+            // dinA_中转放料Z
+            // 
+            this.dinA_中转放料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.dinA_中转放料Z.BackColor = System.Drawing.Color.White;
+            // 
+            // 
+            // 
+            this.dinA_中转放料Z.BackgroundStyle.BackColor = System.Drawing.SystemColors.ActiveCaption;
+            this.dinA_中转放料Z.BackgroundStyle.Class = "DateTimeInputBackground";
+            this.dinA_中转放料Z.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.dinA_中转放料Z.ButtonFreeText.Checked = true;
+            this.dinA_中转放料Z.ButtonFreeText.Shortcut = DevComponents.DotNetBar.eShortcut.F2;
+            this.dinA_中转放料Z.DisplayFormat = "0.000";
+            this.dinA_中转放料Z.ForeColor = System.Drawing.Color.Black;
+            this.dinA_中转放料Z.FreeTextEntryMode = true;
+            this.dinA_中转放料Z.Increment = 1D;
+            this.dinA_中转放料Z.InputHorizontalAlignment = DevComponents.Editors.eHorizontalAlignment.Center;
+            this.dinA_中转放料Z.Location = new System.Drawing.Point(494, 28);
+            this.dinA_中转放料Z.MaxValue = 999999D;
+            this.dinA_中转放料Z.MinValue = -999999D;
+            this.dinA_中转放料Z.Name = "dinA_中转放料Z";
+            this.dinA_中转放料Z.Size = new System.Drawing.Size(114, 25);
+            this.dinA_中转放料Z.TabIndex = 204;
+            // 
+            // btA_中转放料Z
+            // 
+            this.btA_中转放料Z.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
+            this.btA_中转放料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.btA_中转放料Z.Checked = true;
+            this.btA_中转放料Z.ColorTable = DevComponents.DotNetBar.eButtonColor.Flat;
+            this.btA_中转放料Z.Location = new System.Drawing.Point(494, 58);
+            this.btA_中转放料Z.Name = "btA_中转放料Z";
+            this.btA_中转放料Z.Size = new System.Drawing.Size(114, 16);
+            this.btA_中转放料Z.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
+            this.btA_中转放料Z.SymbolSize = 12F;
+            this.btA_中转放料Z.TabIndex = 202;
+            this.btA_中转放料Z.Text = "写入";
+            this.btA_中转放料Z.Click += new System.EventHandler(this.btA_中转放料Z_Click);
+            // 
+            // tableLayoutPanelA
+            // 
+            this.tableLayoutPanelA.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(211)))), ((int)(((byte)(211)))), ((int)(((byte)(211)))));
+            this.tableLayoutPanelA.CellBorderStyle = System.Windows.Forms.TableLayoutPanelCellBorderStyle.Single;
+            this.tableLayoutPanelA.ColumnCount = 5;
+            this.tableLayoutPanelA.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 126F));
+            this.tableLayoutPanelA.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 120F));
+            this.tableLayoutPanelA.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 120F));
+            this.tableLayoutPanelA.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 120F));
+            this.tableLayoutPanelA.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 120F));
+            this.tableLayoutPanelA.Controls.Add(this.lblA_Title, 0, 0);
+            this.tableLayoutPanelA.Controls.Add(this.lblA_数据, 0, 1);
+            this.tableLayoutPanelA.Controls.Add(this.lblA_获取, 0, 2);
+            this.tableLayoutPanelA.Controls.Add(this.lblA_外壳取料Z, 1, 0);
+            this.tableLayoutPanelA.Controls.Add(this.dinA_外壳取料Z, 1, 1);
+            this.tableLayoutPanelA.Controls.Add(this.btA_外壳取料Z, 1, 2);
+            this.tableLayoutPanelA.Controls.Add(this.lblA_G2放料Z, 2, 0);
+            this.tableLayoutPanelA.Controls.Add(this.dinA_G2放料Z, 2, 1);
+            this.tableLayoutPanelA.Controls.Add(this.btA_G2放料Z, 2, 2);
+            this.tableLayoutPanelA.Controls.Add(this.lblA_G3放料Z, 3, 0);
+            this.tableLayoutPanelA.Controls.Add(this.dinA_G3放料Z, 3, 1);
+            this.tableLayoutPanelA.Controls.Add(this.btA_G3放料Z, 3, 2);
+            this.tableLayoutPanelA.Controls.Add(this.lblA_中转放料Z, 4, 0);
+            this.tableLayoutPanelA.Controls.Add(this.dinA_中转放料Z, 4, 1);
+            this.tableLayoutPanelA.Controls.Add(this.btA_中转放料Z, 4, 2);
+            this.tableLayoutPanelA.ForeColor = System.Drawing.Color.Black;
+            this.tableLayoutPanelA.Location = new System.Drawing.Point(6, 44);
+            this.tableLayoutPanelA.Name = "tableLayoutPanelA";
+            this.tableLayoutPanelA.RowCount = 3;
+            this.tableLayoutPanelA.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 23F));
+            this.tableLayoutPanelA.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 29F));
+            this.tableLayoutPanelA.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 20F));
+            this.tableLayoutPanelA.Size = new System.Drawing.Size(610, 78);
+            this.tableLayoutPanelA.TabIndex = 272;
+            // 
+            // lblB_Title
+            // 
+            this.lblB_Title.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblB_Title.BackColor = System.Drawing.Color.Transparent;
+            // 
+            // 
+            // 
+            this.lblB_Title.BackgroundStyle.BackColor = System.Drawing.Color.Transparent;
+            this.lblB_Title.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.lblB_Title.Font = new System.Drawing.Font("宋体", 9F);
+            this.lblB_Title.ForeColor = System.Drawing.Color.Black;
+            this.lblB_Title.Location = new System.Drawing.Point(4, 4);
+            this.lblB_Title.Name = "lblB_Title";
+            this.lblB_Title.Size = new System.Drawing.Size(120, 17);
+            this.lblB_Title.TabIndex = 100;
+            this.lblB_Title.Text = "B侧取放料Z";
+            this.lblB_Title.TextAlignment = System.Drawing.StringAlignment.Far;
+            // 
+            // lblB_数据
+            // 
+            this.lblB_数据.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblB_数据.BackColor = System.Drawing.Color.Transparent;
+            // 
+            // 
+            // 
+            this.lblB_数据.BackgroundStyle.BackColor = System.Drawing.Color.Transparent;
+            this.lblB_数据.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.lblB_数据.Font = new System.Drawing.Font("宋体", 9F);
+            this.lblB_数据.ForeColor = System.Drawing.Color.Black;
+            this.lblB_数据.Location = new System.Drawing.Point(4, 28);
+            this.lblB_数据.Name = "lblB_数据";
+            this.lblB_数据.Size = new System.Drawing.Size(120, 22);
+            this.lblB_数据.TabIndex = 100;
+            this.lblB_数据.Text = "数据：";
+            this.lblB_数据.TextAlignment = System.Drawing.StringAlignment.Far;
+            // 
+            // lblB_获取
+            // 
+            this.lblB_获取.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblB_获取.BackColor = System.Drawing.Color.Transparent;
+            // 
+            // 
+            // 
+            this.lblB_获取.BackgroundStyle.BackColor = System.Drawing.Color.Transparent;
+            this.lblB_获取.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.lblB_获取.Font = new System.Drawing.Font("宋体", 8F);
+            this.lblB_获取.ForeColor = System.Drawing.Color.Black;
+            this.lblB_获取.Location = new System.Drawing.Point(4, 58);
+            this.lblB_获取.Name = "lblB_获取";
+            this.lblB_获取.Size = new System.Drawing.Size(120, 16);
+            this.lblB_获取.TabIndex = 100;
+            this.lblB_获取.Text = "获取当前位置";
+            this.lblB_获取.TextAlignment = System.Drawing.StringAlignment.Far;
+            // 
+            // lblB_中转取料Z
+            // 
+            this.lblB_中转取料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblB_中转取料Z.BackColor = System.Drawing.Color.Transparent;
+            // 
+            // 
+            // 
+            this.lblB_中转取料Z.BackgroundStyle.BackColor = System.Drawing.Color.Transparent;
+            this.lblB_中转取料Z.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.lblB_中转取料Z.Font = new System.Drawing.Font("宋体", 9F);
+            this.lblB_中转取料Z.ForeColor = System.Drawing.Color.Black;
+            this.lblB_中转取料Z.Location = new System.Drawing.Point(131, 4);
+            this.lblB_中转取料Z.Name = "lblB_中转取料Z";
+            this.lblB_中转取料Z.Size = new System.Drawing.Size(114, 17);
+            this.lblB_中转取料Z.TabIndex = 100;
+            this.lblB_中转取料Z.Text = "中转取料Z";
+            this.lblB_中转取料Z.TextAlignment = System.Drawing.StringAlignment.Center;
+            this.lblB_中转取料Z.Click += new System.EventHandler(this.lblB_中转取料Z_Click);
+            // 
+            // dinB_中转取料Z
+            // 
+            this.dinB_中转取料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.dinB_中转取料Z.BackColor = System.Drawing.Color.White;
+            // 
+            // 
+            // 
+            this.dinB_中转取料Z.BackgroundStyle.BackColor = System.Drawing.SystemColors.ActiveCaption;
+            this.dinB_中转取料Z.BackgroundStyle.Class = "DateTimeInputBackground";
+            this.dinB_中转取料Z.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.dinB_中转取料Z.ButtonFreeText.Checked = true;
+            this.dinB_中转取料Z.ButtonFreeText.Shortcut = DevComponents.DotNetBar.eShortcut.F2;
+            this.dinB_中转取料Z.DisplayFormat = "0.000";
+            this.dinB_中转取料Z.ForeColor = System.Drawing.Color.Black;
+            this.dinB_中转取料Z.FreeTextEntryMode = true;
+            this.dinB_中转取料Z.Increment = 1D;
+            this.dinB_中转取料Z.InputHorizontalAlignment = DevComponents.Editors.eHorizontalAlignment.Center;
+            this.dinB_中转取料Z.Location = new System.Drawing.Point(131, 28);
+            this.dinB_中转取料Z.MaxValue = 999999D;
+            this.dinB_中转取料Z.MinValue = -999999D;
+            this.dinB_中转取料Z.Name = "dinB_中转取料Z";
+            this.dinB_中转取料Z.Size = new System.Drawing.Size(114, 25);
+            this.dinB_中转取料Z.TabIndex = 204;
+            // 
+            // btB_中转取料Z
+            // 
+            this.btB_中转取料Z.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
+            this.btB_中转取料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.btB_中转取料Z.Checked = true;
+            this.btB_中转取料Z.ColorTable = DevComponents.DotNetBar.eButtonColor.Flat;
+            this.btB_中转取料Z.Location = new System.Drawing.Point(131, 58);
+            this.btB_中转取料Z.Name = "btB_中转取料Z";
+            this.btB_中转取料Z.Size = new System.Drawing.Size(114, 16);
+            this.btB_中转取料Z.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
+            this.btB_中转取料Z.SymbolSize = 12F;
+            this.btB_中转取料Z.TabIndex = 202;
+            this.btB_中转取料Z.Text = "写入";
+            this.btB_中转取料Z.Click += new System.EventHandler(this.btB_中转取料Z_Click);
+            // 
+            // lblB_G3放料Z
+            // 
+            this.lblB_G3放料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblB_G3放料Z.BackColor = System.Drawing.Color.Transparent;
+            // 
+            // 
+            // 
+            this.lblB_G3放料Z.BackgroundStyle.BackColor = System.Drawing.Color.Transparent;
+            this.lblB_G3放料Z.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.lblB_G3放料Z.Font = new System.Drawing.Font("宋体", 9F);
+            this.lblB_G3放料Z.ForeColor = System.Drawing.Color.Black;
+            this.lblB_G3放料Z.Location = new System.Drawing.Point(252, 4);
+            this.lblB_G3放料Z.Name = "lblB_G3放料Z";
+            this.lblB_G3放料Z.Size = new System.Drawing.Size(114, 17);
+            this.lblB_G3放料Z.TabIndex = 100;
+            this.lblB_G3放料Z.Text = "G3放料Z";
+            this.lblB_G3放料Z.TextAlignment = System.Drawing.StringAlignment.Center;
+            this.lblB_G3放料Z.Click += new System.EventHandler(this.lblB_G3放料Z_Click);
+            // 
+            // dinB_G3放料Z
+            // 
+            this.dinB_G3放料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.dinB_G3放料Z.BackColor = System.Drawing.Color.White;
+            // 
+            // 
+            // 
+            this.dinB_G3放料Z.BackgroundStyle.BackColor = System.Drawing.SystemColors.ActiveCaption;
+            this.dinB_G3放料Z.BackgroundStyle.Class = "DateTimeInputBackground";
+            this.dinB_G3放料Z.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.dinB_G3放料Z.ButtonFreeText.Checked = true;
+            this.dinB_G3放料Z.ButtonFreeText.Shortcut = DevComponents.DotNetBar.eShortcut.F2;
+            this.dinB_G3放料Z.DisplayFormat = "0.000";
+            this.dinB_G3放料Z.ForeColor = System.Drawing.Color.Black;
+            this.dinB_G3放料Z.FreeTextEntryMode = true;
+            this.dinB_G3放料Z.Increment = 1D;
+            this.dinB_G3放料Z.InputHorizontalAlignment = DevComponents.Editors.eHorizontalAlignment.Center;
+            this.dinB_G3放料Z.Location = new System.Drawing.Point(252, 28);
+            this.dinB_G3放料Z.MaxValue = 999999D;
+            this.dinB_G3放料Z.MinValue = -999999D;
+            this.dinB_G3放料Z.Name = "dinB_G3放料Z";
+            this.dinB_G3放料Z.Size = new System.Drawing.Size(114, 25);
+            this.dinB_G3放料Z.TabIndex = 204;
+            // 
+            // btB_G3放料Z
+            // 
+            this.btB_G3放料Z.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
+            this.btB_G3放料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.btB_G3放料Z.Checked = true;
+            this.btB_G3放料Z.ColorTable = DevComponents.DotNetBar.eButtonColor.Flat;
+            this.btB_G3放料Z.Location = new System.Drawing.Point(252, 58);
+            this.btB_G3放料Z.Name = "btB_G3放料Z";
+            this.btB_G3放料Z.Size = new System.Drawing.Size(114, 16);
+            this.btB_G3放料Z.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
+            this.btB_G3放料Z.SymbolSize = 12F;
+            this.btB_G3放料Z.TabIndex = 202;
+            this.btB_G3放料Z.Text = "写入";
+            this.btB_G3放料Z.Click += new System.EventHandler(this.btB_G3放料Z_Click);
+            // 
+            // lblB_成品放料Z
+            // 
+            this.lblB_成品放料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblB_成品放料Z.BackColor = System.Drawing.Color.Transparent;
+            // 
+            // 
+            // 
+            this.lblB_成品放料Z.BackgroundStyle.BackColor = System.Drawing.Color.Transparent;
+            this.lblB_成品放料Z.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.lblB_成品放料Z.Font = new System.Drawing.Font("宋体", 9F);
+            this.lblB_成品放料Z.ForeColor = System.Drawing.Color.Black;
+            this.lblB_成品放料Z.Location = new System.Drawing.Point(373, 4);
+            this.lblB_成品放料Z.Name = "lblB_成品放料Z";
+            this.lblB_成品放料Z.Size = new System.Drawing.Size(114, 17);
+            this.lblB_成品放料Z.TabIndex = 100;
+            this.lblB_成品放料Z.Text = "成品放料Z";
+            this.lblB_成品放料Z.TextAlignment = System.Drawing.StringAlignment.Center;
+            this.lblB_成品放料Z.Click += new System.EventHandler(this.lblB_成品放料Z_Click);
+            // 
+            // dinB_成品放料Z
+            // 
+            this.dinB_成品放料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.dinB_成品放料Z.BackColor = System.Drawing.Color.White;
+            // 
+            // 
+            // 
+            this.dinB_成品放料Z.BackgroundStyle.BackColor = System.Drawing.SystemColors.ActiveCaption;
+            this.dinB_成品放料Z.BackgroundStyle.Class = "DateTimeInputBackground";
+            this.dinB_成品放料Z.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.dinB_成品放料Z.ButtonFreeText.Checked = true;
+            this.dinB_成品放料Z.ButtonFreeText.Shortcut = DevComponents.DotNetBar.eShortcut.F2;
+            this.dinB_成品放料Z.DisplayFormat = "0.000";
+            this.dinB_成品放料Z.ForeColor = System.Drawing.Color.Black;
+            this.dinB_成品放料Z.FreeTextEntryMode = true;
+            this.dinB_成品放料Z.Increment = 1D;
+            this.dinB_成品放料Z.InputHorizontalAlignment = DevComponents.Editors.eHorizontalAlignment.Center;
+            this.dinB_成品放料Z.Location = new System.Drawing.Point(373, 28);
+            this.dinB_成品放料Z.MaxValue = 999999D;
+            this.dinB_成品放料Z.MinValue = -999999D;
+            this.dinB_成品放料Z.Name = "dinB_成品放料Z";
+            this.dinB_成品放料Z.Size = new System.Drawing.Size(114, 25);
+            this.dinB_成品放料Z.TabIndex = 204;
+            // 
+            // btB_成品放料Z
+            // 
+            this.btB_成品放料Z.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
+            this.btB_成品放料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.btB_成品放料Z.Checked = true;
+            this.btB_成品放料Z.ColorTable = DevComponents.DotNetBar.eButtonColor.Flat;
+            this.btB_成品放料Z.Location = new System.Drawing.Point(373, 58);
+            this.btB_成品放料Z.Name = "btB_成品放料Z";
+            this.btB_成品放料Z.Size = new System.Drawing.Size(114, 16);
+            this.btB_成品放料Z.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
+            this.btB_成品放料Z.SymbolSize = 12F;
+            this.btB_成品放料Z.TabIndex = 202;
+            this.btB_成品放料Z.Text = "写入";
+            this.btB_成品放料Z.Click += new System.EventHandler(this.btB_成品放料Z_Click);
+            // 
+            // lblB_盖子取料Z
+            // 
+            this.lblB_盖子取料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblB_盖子取料Z.BackColor = System.Drawing.Color.Transparent;
+            // 
+            // 
+            // 
+            this.lblB_盖子取料Z.BackgroundStyle.BackColor = System.Drawing.Color.Transparent;
+            this.lblB_盖子取料Z.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.lblB_盖子取料Z.Font = new System.Drawing.Font("宋体", 9F);
+            this.lblB_盖子取料Z.ForeColor = System.Drawing.Color.Black;
+            this.lblB_盖子取料Z.Location = new System.Drawing.Point(494, 4);
+            this.lblB_盖子取料Z.Name = "lblB_盖子取料Z";
+            this.lblB_盖子取料Z.Size = new System.Drawing.Size(114, 17);
+            this.lblB_盖子取料Z.TabIndex = 100;
+            this.lblB_盖子取料Z.Text = "盖子取料Z";
+            this.lblB_盖子取料Z.TextAlignment = System.Drawing.StringAlignment.Center;
+            this.lblB_盖子取料Z.Click += new System.EventHandler(this.lblB_盖子取料Z_Click);
+            // 
+            // dinB_盖子取料Z
+            // 
+            this.dinB_盖子取料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.dinB_盖子取料Z.BackColor = System.Drawing.Color.White;
+            // 
+            // 
+            // 
+            this.dinB_盖子取料Z.BackgroundStyle.BackColor = System.Drawing.SystemColors.ActiveCaption;
+            this.dinB_盖子取料Z.BackgroundStyle.Class = "DateTimeInputBackground";
+            this.dinB_盖子取料Z.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.dinB_盖子取料Z.ButtonFreeText.Checked = true;
+            this.dinB_盖子取料Z.ButtonFreeText.Shortcut = DevComponents.DotNetBar.eShortcut.F2;
+            this.dinB_盖子取料Z.DisplayFormat = "0.000";
+            this.dinB_盖子取料Z.ForeColor = System.Drawing.Color.Black;
+            this.dinB_盖子取料Z.FreeTextEntryMode = true;
+            this.dinB_盖子取料Z.Increment = 1D;
+            this.dinB_盖子取料Z.InputHorizontalAlignment = DevComponents.Editors.eHorizontalAlignment.Center;
+            this.dinB_盖子取料Z.Location = new System.Drawing.Point(494, 28);
+            this.dinB_盖子取料Z.MaxValue = 999999D;
+            this.dinB_盖子取料Z.MinValue = -999999D;
+            this.dinB_盖子取料Z.Name = "dinB_盖子取料Z";
+            this.dinB_盖子取料Z.Size = new System.Drawing.Size(114, 25);
+            this.dinB_盖子取料Z.TabIndex = 204;
+            // 
+            // btB_盖子取料Z
+            // 
+            this.btB_盖子取料Z.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
+            this.btB_盖子取料Z.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.btB_盖子取料Z.Checked = true;
+            this.btB_盖子取料Z.ColorTable = DevComponents.DotNetBar.eButtonColor.Flat;
+            this.btB_盖子取料Z.Location = new System.Drawing.Point(494, 58);
+            this.btB_盖子取料Z.Name = "btB_盖子取料Z";
+            this.btB_盖子取料Z.Size = new System.Drawing.Size(114, 16);
+            this.btB_盖子取料Z.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
+            this.btB_盖子取料Z.SymbolSize = 12F;
+            this.btB_盖子取料Z.TabIndex = 202;
+            this.btB_盖子取料Z.Text = "写入";
+            this.btB_盖子取料Z.Click += new System.EventHandler(this.btB_盖子取料Z_Click);
+            // 
+            // tableLayoutPanelB
+            // 
+            this.tableLayoutPanelB.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(211)))), ((int)(((byte)(211)))), ((int)(((byte)(211)))));
+            this.tableLayoutPanelB.CellBorderStyle = System.Windows.Forms.TableLayoutPanelCellBorderStyle.Single;
+            this.tableLayoutPanelB.ColumnCount = 5;
+            this.tableLayoutPanelB.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 126F));
+            this.tableLayoutPanelB.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 120F));
+            this.tableLayoutPanelB.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 120F));
+            this.tableLayoutPanelB.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 120F));
+            this.tableLayoutPanelB.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 120F));
+            this.tableLayoutPanelB.Controls.Add(this.lblB_Title, 0, 0);
+            this.tableLayoutPanelB.Controls.Add(this.lblB_数据, 0, 1);
+            this.tableLayoutPanelB.Controls.Add(this.lblB_获取, 0, 2);
+            this.tableLayoutPanelB.Controls.Add(this.lblB_中转取料Z, 1, 0);
+            this.tableLayoutPanelB.Controls.Add(this.dinB_中转取料Z, 1, 1);
+            this.tableLayoutPanelB.Controls.Add(this.btB_中转取料Z, 1, 2);
+            this.tableLayoutPanelB.Controls.Add(this.lblB_G3放料Z, 2, 0);
+            this.tableLayoutPanelB.Controls.Add(this.dinB_G3放料Z, 2, 1);
+            this.tableLayoutPanelB.Controls.Add(this.btB_G3放料Z, 2, 2);
+            this.tableLayoutPanelB.Controls.Add(this.lblB_成品放料Z, 3, 0);
+            this.tableLayoutPanelB.Controls.Add(this.dinB_成品放料Z, 3, 1);
+            this.tableLayoutPanelB.Controls.Add(this.btB_成品放料Z, 3, 2);
+            this.tableLayoutPanelB.Controls.Add(this.lblB_盖子取料Z, 4, 0);
+            this.tableLayoutPanelB.Controls.Add(this.dinB_盖子取料Z, 4, 1);
+            this.tableLayoutPanelB.Controls.Add(this.btB_盖子取料Z, 4, 2);
+            this.tableLayoutPanelB.ForeColor = System.Drawing.Color.Black;
+            this.tableLayoutPanelB.Location = new System.Drawing.Point(6, 130);
+            this.tableLayoutPanelB.Name = "tableLayoutPanelB";
+            this.tableLayoutPanelB.RowCount = 3;
+            this.tableLayoutPanelB.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 23F));
+            this.tableLayoutPanelB.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 29F));
+            this.tableLayoutPanelB.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 20F));
+            this.tableLayoutPanelB.Size = new System.Drawing.Size(610, 78);
+            this.tableLayoutPanelB.TabIndex = 273;
+            // 
+            // lblName
+            // 
+            this.lblName.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblName.BackColor = System.Drawing.Color.Transparent;
+            // 
+            // 
+            // 
+            this.lblName.BackgroundStyle.BackColor = System.Drawing.Color.Transparent;
+            this.lblName.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.lblName.Font = new System.Drawing.Font("宋体", 9F);
+            this.lblName.ForeColor = System.Drawing.Color.Black;
+            this.lblName.Location = new System.Drawing.Point(4, 4);
+            this.lblName.Name = "lblName";
+            this.lblName.Size = new System.Drawing.Size(120, 22);
+            this.lblName.TabIndex = 100;
+            this.lblName.Text = "参数名：";
+            this.lblName.TextAlignment = System.Drawing.StringAlignment.Far;
+            // 
+            // txtName
+            // 
+            this.txtName.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.txtName.BackColor = System.Drawing.Color.White;
+            this.txtName.Font = new System.Drawing.Font("宋体", 9F);
+            this.txtName.ForeColor = System.Drawing.Color.Black;
+            this.txtName.Location = new System.Drawing.Point(131, 4);
+            this.txtName.Name = "txtName";
+            this.txtName.Size = new System.Drawing.Size(230, 25);
+            this.txtName.TabIndex = 205;
+            // 
+            // tableLayoutPanelName
+            // 
+            this.tableLayoutPanelName.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(211)))), ((int)(((byte)(211)))), ((int)(((byte)(211)))));
+            this.tableLayoutPanelName.CellBorderStyle = System.Windows.Forms.TableLayoutPanelCellBorderStyle.Single;
+            this.tableLayoutPanelName.ColumnCount = 2;
+            this.tableLayoutPanelName.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 126F));
+            this.tableLayoutPanelName.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 240F));
+            this.tableLayoutPanelName.Controls.Add(this.lblName, 0, 0);
+            this.tableLayoutPanelName.Controls.Add(this.txtName, 1, 0);
+            this.tableLayoutPanelName.ForeColor = System.Drawing.Color.Black;
+            this.tableLayoutPanelName.Location = new System.Drawing.Point(6, 6);
+            this.tableLayoutPanelName.Name = "tableLayoutPanelName";
+            this.tableLayoutPanelName.RowCount = 1;
+            this.tableLayoutPanelName.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 29F));
+            this.tableLayoutPanelName.Size = new System.Drawing.Size(370, 31);
+            this.tableLayoutPanelName.TabIndex = 271;
+            // 
+            // lblPath
+            // 
+            this.lblPath.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblPath.BackColor = System.Drawing.Color.Transparent;
+            // 
+            // 
+            // 
+            this.lblPath.BackgroundStyle.BackColor = System.Drawing.Color.Transparent;
+            this.lblPath.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.lblPath.Font = new System.Drawing.Font("宋体", 8F);
+            this.lblPath.ForeColor = System.Drawing.Color.Black;
+            this.lblPath.Location = new System.Drawing.Point(216, 232);
+            this.lblPath.Name = "lblPath";
+            this.lblPath.Size = new System.Drawing.Size(700, 17);
+            this.lblPath.TabIndex = 100;
+            this.lblPath.Text = "参数文件：";
+            // 
+            // btnRead
+            // 
+            this.btnRead.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
+            this.btnRead.ColorTable = DevComponents.DotNetBar.eButtonColor.BlueOrb;
+            this.btnRead.Location = new System.Drawing.Point(6, 224);
+            this.btnRead.Name = "btnRead";
+            this.btnRead.Size = new System.Drawing.Size(96, 30);
+            this.btnRead.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
+            this.btnRead.TabIndex = 276;
+            this.btnRead.Text = "重新读取";
+            this.btnRead.Click += new System.EventHandler(this.btnRead_Click);
+            // 
+            // btnDefault
+            // 
+            this.btnDefault.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
+            this.btnDefault.ColorTable = DevComponents.DotNetBar.eButtonColor.BlueOrb;
+            this.btnDefault.Location = new System.Drawing.Point(110, 224);
+            this.btnDefault.Name = "btnDefault";
+            this.btnDefault.Size = new System.Drawing.Size(96, 30);
+            this.btnDefault.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
+            this.btnDefault.TabIndex = 277;
+            this.btnDefault.Text = "恢复默认";
+            this.btnDefault.Click += new System.EventHandler(this.btnDefault_Click);
+            // 
+            // btnSave
+            // 
+            this.btnSave.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
+            this.btnSave.ColorTable = DevComponents.DotNetBar.eButtonColor.BlueOrb;
+            this.btnSave.Font = new System.Drawing.Font("宋体", 10.5F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
+            this.btnSave.Location = new System.Drawing.Point(1232, 562);
+            this.btnSave.Name = "btnSave";
+            this.btnSave.Size = new System.Drawing.Size(96, 67);
+            this.btnSave.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
+            this.btnSave.TabIndex = 278;
+            this.btnSave.Text = "保存";
+            this.btnSave.Click += new System.EventHandler(this.btnSave_Click);
+            // 
+            // panel_Axis
+            // 
+            this.panel_Axis.BackColor = System.Drawing.Color.Transparent;
+            this.panel_Axis.Location = new System.Drawing.Point(1035, 23);
+            this.panel_Axis.Name = "panel_Axis";
+            this.panel_Axis.Size = new System.Drawing.Size(280, 450);
+            this.panel_Axis.TabIndex = 279;
+            // 
+            // timer1
+            // 
+            this.timer1.Enabled = true;
+            this.timer1.Interval = 400;
+            this.timer1.Tick += new System.EventHandler(this.timer1_Tick);
+            // 
+            // Form_PickPutPara
+            // 
+            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
+            this.BackColor = System.Drawing.Color.LightSlateGray;
+            this.ClientSize = new System.Drawing.Size(1361, 661);
+            this.Controls.Add(this.tableLayoutPanelName);
+            this.Controls.Add(this.tableLayoutPanelA);
+            this.Controls.Add(this.tableLayoutPanelB);
+            this.Controls.Add(this.btnRead);
+            this.Controls.Add(this.btnDefault);
+            this.Controls.Add(this.lblPath);
+            this.Controls.Add(this.panel_Axis);
+            this.Controls.Add(this.btnSave);
+            this.DoubleBuffered = true;
+            this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;
+            this.Name = "Form_PickPutPara";
+            this.Text = "取放料Z参数";
+            this.Load += new System.EventHandler(this.Form_PickPutPara_Load);
+            ((System.ComponentModel.ISupportInitialize)(this.dinA_外壳取料Z)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.dinA_G2放料Z)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.dinA_G3放料Z)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.dinA_中转放料Z)).EndInit();
+            this.tableLayoutPanelA.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)(this.dinB_中转取料Z)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.dinB_G3放料Z)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.dinB_成品放料Z)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.dinB_盖子取料Z)).EndInit();
+            this.tableLayoutPanelB.ResumeLayout(false);
+            this.tableLayoutPanelName.ResumeLayout(false);
+            this.tableLayoutPanelName.PerformLayout();
+            this.ResumeLayout(false);
+
+        }
+
+        #endregion
+
+        private DevComponents.DotNetBar.LabelX lblA_Title;
+        private DevComponents.DotNetBar.LabelX lblA_数据;
+        private DevComponents.DotNetBar.LabelX lblA_获取;
+        private DevComponents.DotNetBar.LabelX lblA_外壳取料Z;
+        private DevComponents.Editors.DoubleInput dinA_外壳取料Z;
+        private DevComponents.DotNetBar.ButtonX btA_外壳取料Z;
+        private DevComponents.DotNetBar.LabelX lblA_G2放料Z;
+        private DevComponents.Editors.DoubleInput dinA_G2放料Z;
+        private DevComponents.DotNetBar.ButtonX btA_G2放料Z;
+        private DevComponents.DotNetBar.LabelX lblA_G3放料Z;
+        private DevComponents.Editors.DoubleInput dinA_G3放料Z;
+        private DevComponents.DotNetBar.ButtonX btA_G3放料Z;
+        private DevComponents.DotNetBar.LabelX lblA_中转放料Z;
+        private DevComponents.Editors.DoubleInput dinA_中转放料Z;
+        private DevComponents.DotNetBar.ButtonX btA_中转放料Z;
+        private System.Windows.Forms.TableLayoutPanel tableLayoutPanelA;
+        private DevComponents.DotNetBar.LabelX lblB_Title;
+        private DevComponents.DotNetBar.LabelX lblB_数据;
+        private DevComponents.DotNetBar.LabelX lblB_获取;
+        private DevComponents.DotNetBar.LabelX lblB_中转取料Z;
+        private DevComponents.Editors.DoubleInput dinB_中转取料Z;
+        private DevComponents.DotNetBar.ButtonX btB_中转取料Z;
+        private DevComponents.DotNetBar.LabelX lblB_G3放料Z;
+        private DevComponents.Editors.DoubleInput dinB_G3放料Z;
+        private DevComponents.DotNetBar.ButtonX btB_G3放料Z;
+        private DevComponents.DotNetBar.LabelX lblB_成品放料Z;
+        private DevComponents.Editors.DoubleInput dinB_成品放料Z;
+        private DevComponents.DotNetBar.ButtonX btB_成品放料Z;
+        private DevComponents.DotNetBar.LabelX lblB_盖子取料Z;
+        private DevComponents.Editors.DoubleInput dinB_盖子取料Z;
+        private DevComponents.DotNetBar.ButtonX btB_盖子取料Z;
+        private System.Windows.Forms.TableLayoutPanel tableLayoutPanelB;
+        private DevComponents.DotNetBar.LabelX lblName;
+        private System.Windows.Forms.TextBox txtName;
+        private System.Windows.Forms.TableLayoutPanel tableLayoutPanelName;
+        private DevComponents.DotNetBar.LabelX lblPath;
+        private DevComponents.DotNetBar.ButtonX btnRead;
+        private DevComponents.DotNetBar.ButtonX btnDefault;
+        private DevComponents.DotNetBar.ButtonX btnSave;
+        private System.Windows.Forms.Panel panel_Axis;
+        private System.Windows.Forms.Timer timer1;
+    }
+}

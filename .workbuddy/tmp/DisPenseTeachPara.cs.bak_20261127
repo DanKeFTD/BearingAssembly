@@ -1,0 +1,196 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+//===== 2026-11-27 修改：示教数据要落盘，补 System.IO（建目录）和 Tool（IniOperate）两个引用 =====
+using System.IO;
+using Tool;
+
+namespace AttachMachine
+{
+
+    /// <summary>
+    /// 该类输出的是相机中心和点胶针头的固定偏差
+    /// </summary>
+    public class DispenseCalb
+    {
+
+        //基准示教图像坐标
+        public double TeachImageX { get; set; } = 0;
+        public double TeachImageY { get; set; } = 0;
+
+        //基准点胶位置
+        public double TeachDispensX { get; set; } = 0;
+        public double TeachDispensY { get; set; } = 0;
+
+        //示教育拍照位置
+        public double TeachPhotoX { get; set; } = 0;
+        public double TeachPhotoY { get; set; } = 0;
+
+    }
+
+
+    public class DisPenseTeachPara
+    {
+
+        public Dictionary<int, LinePara> DispenMovePara = new Dictionary<int, LinePara>();  //示意教育参数(序号+图像坐标)
+
+
+        public int IndexNum = 6;                                  //轨迹个数
+
+
+        //===== 2026-11-27 修改：新增示教数据的"读 / 写"（只读写 LinePara 里标"保存"的 6 项 + 轨迹个数）=====
+        //  为什么不放到别处：这套数据目前只有"示教页录入 → 示教页保存"一个流向，
+        //  运行流程用的还是 LinePos 那一套（本次不动），所以读写直接归本类，不引任何其它业务类。
+        //  ini 结构：
+        //    [DispenseTrail]  IndexNum
+        //    [Line1]          StartImgex / StartImgeY / StartStation / EndImgex / EndImgeY / EndStation
+        //    [Line2]          …（序号就是 DispenMovePara 的 key）
+        //=====
+
+        /// <summary>轨迹条数上限（"增加轨迹"按钮卡在这个数，防止表格无限长）</summary>
+        public const int MaxLine = 20;
+
+        /// <summary>存放轨迹条数的节名</summary>
+        private const string SecHead = "DispenseTrail";
+
+        /// <summary>单条轨迹的节名：Line1 / Line2 …（与 DispenMovePara 的 key 一一对应）</summary>
+        public static string LineSection(int no)
+        {
+            return "Line" + no;
+        }
+
+        /// <summary>
+        /// 读示教数据。文件不存在 / 读不到 IndexNum 时，按类里的默认 IndexNum（6）生成空轨迹，
+        /// 这样第一次打开页面就是 6 行空表，不用手工点 6 次"增加轨迹"。
+        /// </summary>
+        public bool Load(string strPath)
+        {
+            if (string.IsNullOrWhiteSpace(strPath)) return false;
+
+            try
+            {
+                int n = IniOperate.Read_int(SecHead, "IndexNum", strPath);
+                if (n <= 0) n = IndexNum;           // 文件不存在或没写过：用类里的默认值
+                if (n > MaxLine) n = MaxLine;
+
+                IndexNum = n;
+                DispenMovePara.Clear();
+
+                for (int i = 1; i <= IndexNum; i++)
+                {
+                    LinePara lp = new LinePara();
+                    string sec = LineSection(i);
+
+                    lp.StartImgex = IniOperate.Read_double(sec, "StartImgex", strPath);
+                    lp.StartImgeY = IniOperate.Read_double(sec, "StartImgeY", strPath);
+                    lp.StartStation = IniOperate.Read_int(sec, "StartStation", strPath);
+
+                    lp.EndImgex = IniOperate.Read_double(sec, "EndImgex", strPath);
+                    lp.EndImgeY = IniOperate.Read_double(sec, "EndImgeY", strPath);
+                    lp.EndStation = IniOperate.Read_int(sec, "EndStation", strPath);
+
+                    DispenMovePara[i] = lp;
+                }
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 写示教数据：先写轨迹个数，再一条一条写。
+        /// 用 WriteEx 而不是 Write —— Write 恒返回空串，保存失败了界面也不知道。
+        /// </summary>
+        public bool Save(string strPath)
+        {
+            if (string.IsNullOrWhiteSpace(strPath)) return false;
+
+            try
+            {
+                string strFolder = Path.GetDirectoryName(strPath);
+                if (!string.IsNullOrWhiteSpace(strFolder) && !Directory.Exists(strFolder))
+                {
+                    Directory.CreateDirectory(strFolder);
+                }
+
+                bool ok = IniOperate.WriteEx(SecHead, "IndexNum", IndexNum.ToString(), strPath);
+
+                for (int i = 1; i <= IndexNum; i++)
+                {
+                    LinePara lp;
+                    if (!DispenMovePara.TryGetValue(i, out lp) || lp == null) continue;
+
+                    string sec = LineSection(i);
+                    ok &= IniOperate.WriteEx(sec, "StartImgex", lp.StartImgex.ToString("0.0000"), strPath);
+                    ok &= IniOperate.WriteEx(sec, "StartImgeY", lp.StartImgeY.ToString("0.0000"), strPath);
+                    ok &= IniOperate.WriteEx(sec, "StartStation", lp.StartStation.ToString(), strPath);
+
+                    ok &= IniOperate.WriteEx(sec, "EndImgex", lp.EndImgex.ToString("0.0000"), strPath);
+                    ok &= IniOperate.WriteEx(sec, "EndImgeY", lp.EndImgeY.ToString("0.0000"), strPath);
+                    ok &= IniOperate.WriteEx(sec, "EndStation", lp.EndStation.ToString(), strPath);
+                }
+                return ok;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>按当前 IndexNum 补齐空轨迹（只补缺的，不覆盖已有数据）</summary>
+        public void EnsureLines()
+        {
+            for (int i = 1; i <= IndexNum; i++)
+            {
+                if (!DispenMovePara.ContainsKey(i) || DispenMovePara[i] == null)
+                {
+                    DispenMovePara[i] = new LinePara();
+                }
+            }
+        }
+
+    }
+
+
+
+    public class LinePara
+    {
+
+        //示教图像坐标(保存)
+        public double StartImgex { get; set; } = 0;
+        public double StartImgeY { get; set; } = 0;
+
+        public int StartStation { get; set; } = 0;   //起点动作(0，无动作 1，开胶   2，关胶)
+
+        public double EndImgex { get; set; } = 0;
+        public double EndImgeY { get; set; } = 0;
+
+        public int EndStation { get; set; } = 0;   //结束点动作(0，无动作 1，开胶   2，关胶)
+
+
+        //输出结果机械坐标  X Y(不保存)
+        public double OutStartX { get; set; } = 0;
+        public double OutStartY { get; set; } = 0;
+
+        public double OutEndX { get; set; } = 0;
+        public double OutEndY { get; set; } = 0;
+
+
+
+    }
+
+
+
+
+
+
+
+
+
+
+
+}

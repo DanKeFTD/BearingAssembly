@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>B 侧 Tray 上下料流程代码审查报告</title>
+<meta name="docx-page-size" content="A4">
+<style>
+:root{
+  --fs-h1: var(--typography-fontSize-h1, 20pt);
+  --fs-h2: var(--typography-fontSize-h2, 15pt);
+  --fs-body: var(--typography-fontSize-body, 12pt);
+  --fs-small: var(--typography-fontSize-small, 9pt);
+  --fs-title: 24pt;
+  --ff-heading: "微软雅黑", "Microsoft YaHei", sans-serif;
+  --ff-body: "微软雅黑", "Microsoft YaHei", sans-serif;
+  --ff-mono: "Consolas", monospace;
+  --lh-body: var(--typography-lineHeight-body, 1.5);
+  --lh-heading: var(--typography-lineHeight-title, 1.3);
+  --fw-bold: 700;
+  --color-primary: #1565C0;
+  --color-text: #212121;
+  --color-muted: #5F6B7A;
+  --color-border: #D8DEE6;
+  --color-head-bg: #EDF2F9;
+  --spacing-paragraph: 0.55em;
+  --spacing-section: 1.6em;
+  --spacing-block: 0.9em;
+  --margin-page: 2.4cm;
+  --page-content-width: 16.2cm;
+}
+@page{
+  margin: var(--margin-page);
+  @bottom-center { content: counter(page); }
+}
+body{
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  color: var(--color-text);
+  line-height: var(--lh-body);
+  max-width: var(--page-content-width);
+  margin-left: auto;
+  margin-right: auto;
+}
+p{ font-size: var(--fs-body); text-indent: 2em; text-align: left; margin: 0 0 var(--spacing-paragraph) 0; }
+h1{ font-family: var(--ff-heading); font-size: var(--fs-h1); font-weight: var(--fw-bold); color: var(--color-primary); line-height: var(--lh-heading); margin: var(--spacing-section) 0 var(--spacing-block) 0; text-indent: 0; }
+table{ width: 100%; border-collapse: collapse; margin: 0 0 var(--spacing-block) 0; }
+caption{ caption-side: top; text-align: left; font-size: var(--fs-small); color: var(--color-muted); padding-bottom: var(--spacing-paragraph); }
+th{ background: var(--color-head-bg); color: var(--color-text); font-size: var(--fs-small); font-weight: var(--fw-bold); text-align: left; padding: 4pt 6pt; border: 0.5pt solid var(--color-border); }
+td{ font-size: var(--fs-small); text-align: left; vertical-align: top; padding: 4pt 6pt; border: 0.5pt solid var(--color-border); line-height: 1.45; }
+ol{ margin: 0 0 var(--spacing-block) 0; padding-left: 1.8em; }
+li{ font-size: var(--fs-body); text-align: left; margin-bottom: 0.3em; }
+.doc-title{ font-family: var(--ff-heading); font-size: var(--fs-title); font-weight: var(--fw-bold); color: var(--color-text); text-align: left; text-indent: 0; line-height: var(--lh-heading); margin: 0 0 0.3em 0; }
+.doc-sub{ font-size: var(--fs-body); color: var(--color-muted); text-align: left; text-indent: 0; margin: 0 0 0.3em 0; }
+.doc-meta{ font-size: var(--fs-small); color: var(--color-muted); text-align: left; text-indent: 0; margin: 0 0 var(--spacing-section) 0; }
+.code{ font-family: var(--ff-mono); font-size: var(--fs-small); }
+.note{ font-size: var(--fs-small); color: var(--color-muted); text-indent: 0; margin: 0 0 var(--spacing-paragraph) 0; }
+.kv th{ width: 3.4cm; }
+</style>
+</head>
+<body>
+<section role="body">
+
+  <p class="doc-title">B 侧 Tray 上下料流程代码审查报告</p>
+  <p class="doc-sub">MainProcess.AutoRun.4.UnloadMat.cs　逐行静态审查</p>
+  <p class="doc-meta">审查日期：2026-12-10　　审查基线：2026-12-10 09:54:04 版　　结论：19 处问题，其中 10 处影响功能</p>
+
+  <h1>一、审查概况</h1>
+
+  <table class="kv">
+    <thead>
+      <tr><th style="width:3.4cm">项目</th><th>内容</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>被审文件</td><td><span class="code">MainCode/08—MainLogicMotion/AutoRunProcess/SiloFeedAutoProcess/MainProcess.AutoRun.4.UnloadMat.cs</span></td></tr>
+      <tr><td>文件规模</td><td>1243 行，10 个流程函数</td></tr>
+      <tr><td>审查基线</td><td>文件最后修改时间 2026-12-10 09:54:04 的版本</td></tr>
+      <tr><td>审查方式</td><td>逐行走查，并跨文件交叉核对 B1 站逻辑、A 侧上料逻辑、取放料参数类、轴对象定义</td></tr>
+      <tr><td>审查范围</td><td>主调度、底盖取料、成品下料、上方拍照、下方拍照、G3 与成品扫码、放料、复位</td></tr>
+      <tr><td>本轮性质</td><td>纯审查，未改动任何源文件</td></tr>
+    </tbody>
+  </table>
+
+  <p>覆盖函数：主调度 <span class="code">Logic_BTrayMainWork</span>、底盖取料 <span class="code">Logic_BCapTrayFeed</span>、成品下料 <span class="code">Logic_BTrayProUnload</span>、上方拍照 <span class="code">Logic_SubBTrayPhoto</span>、下方拍照 <span class="code">Logic_SubBTipPhoto</span>、底盖取料执行 <span class="code">Logic_SubBCapTrayPick</span>、中转盘取 G3 <span class="code">LogicSubBTempTrayG3Pick</span>、G3 扫码 <span class="code">BTrayG3ScanStep</span>、成品扫码 <span class="code">BTrayProScanStep</span>、放料 <span class="code">BTrayPutStep</span>。</p>
+
+  <h1>二、结论摘要</h1>
+
+  <p>本次共记录 19 处问题：10 处会直接导致流程卡死、动作不正确或功能失效，9 处为隐患与细节缺陷。从影响面看，当前版本存在三条必须优先处理的硬阻塞。</p>
+
+  <ol>
+    <li>底盖下相机判 NG 后没有任何处理分支，底盖供料会永久停在拍照步骤（L182–188）。</li>
+    <li>G3 扫码与成品扫码两个流程已经写好，但没有接入任何调用点，扫码结果与码配对校验全部失效（L782、L889）。</li>
+    <li>放料位置读取的基准索引与拍照时使用的基准索引正好相反，且完全没有使用视觉计算出的结果，视觉定位等于白做（L1008–1009、L1061–1062）。</li>
+  </ol>
+
+  <p>这三处不修，B 侧 Tray 模块无法跑通完整节拍。其余问题会在长时间运行、停机再启动、切换料盘等场景下集中暴露。</p>
+
+  <h1>三、致命与功能性问题</h1>
+
+  <p class="note">下列 10 处的共同特征：直接导致流程停在某一步、动作方向或位置错误、或某项功能整体不生效。</p>
+
+  <table>
+    <caption>表 1　致命与功能性问题清单（10 处）</caption>
+    <thead>
+      <tr><th style="width:1.1cm">序号</th><th style="width:3.3cm">行号与位置</th><th>问题描述</th><th style="width:4.8cm">后果</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>1</td>
+        <td>L182–188<br><span class="code">Logic_BCapTrayFeed</span> Step11 的 else 分支</td>
+        <td>底盖下相机判 NG 后，分支内只有一行注释「拍照NG准备抛料」，没有任何语句。</td>
+        <td><span class="code">g_AutoSubBTipPhoto</span> 已是 StepDone，Step11 判断每周期都成立并进入空 else；底盖供料永久卡死，不抛料、不报警、不回 Step0。</td>
+      </tr>
+      <tr>
+        <td>2</td>
+        <td>L782、L889<br><span class="code">BTrayG3ScanStep</span>()、<span class="code">BTrayProScanStep</span>()</td>
+        <td>两个扫码流程全项目没有任何调用点，也没有任何位置给 <span class="code">g_AutoSubG3ProScan</span>、<span class="code">g_AutoSubBProScan</span> 赋 Step0。</td>
+        <td>扫码永不执行；<span class="code">g_BG3Code</span>、<span class="code">g_BProCode</span> 及两个 Matched 标志始终为空，追溯与码配对校验形同虚设。</td>
+      </tr>
+      <tr>
+        <td>3</td>
+        <td>L683–687<br><span class="code">Logic_SubBTipPhoto</span> Step0</td>
+        <td>判断 <span class="code">BTipStatueArry[(int)mat] != ScaneOK</span> 时直接置 StepDone；但 B 侧从不写 ScaneOK（扫码未接入，见第 2 条）。</td>
+        <td>G3 与成品的下相机拍照永远被跳过，L226、L237 的等待形同空转，成品不做外观判定。</td>
+      </tr>
+      <tr>
+        <td>4</td>
+        <td>L916<br><span class="code">BTrayProScanStep</span> Step1</td>
+        <td><span class="code">rotAxis.MoveAbsPosBaseAuto(BTrayScanRotateDeg)</span> 把「转一圈角度」当绝对位置使用；同一参数在 L810 的 G3 流程用的是 <span class="code">MoveRelPosBaseAuto</span>。</td>
+        <td>参数配 360 时 R 轴绝对转到 360 度（约等于原位），实际不旋转，永远扫不到码。</td>
+      </tr>
+      <tr>
+        <td>5</td>
+        <td>L1008–1009、L1061–1062<br><span class="code">BTrayPutStep</span> Step0、Step10</td>
+        <td>放 G3 读 <span class="code">TargetXArry[0]</span>、放成品读 <span class="code">TargetXArry[1]</span>；而拍照时 Pro 的基准索引是 0（L349）、G3 是 1（L355），索引正好相反；同时完全未使用 L460 算出的 <span class="code">OutTaregtX</span>、<span class="code">OutTaregtY</span>、<span class="code">OutTargetDeg</span>。</td>
+        <td>两件料分别被放到对方的基准偏移上，视觉定位与角度修正全部失效，放料位置偏移。</td>
+      </tr>
+      <tr>
+        <td>6</td>
+        <td>L224、L277、L306<br><span class="code">Logic_BTrayProUnload</span> Step2、Step15、Step20</td>
+        <td>三处都是 <span class="code">if (true)</span> 占位；<span class="code">g_BProDownOK</span> 在 L31 声明、L1225 复位，全项目从未被赋值。</td>
+        <td>NG 品与 OK 品走同一条放料路径，分拣逻辑不存在。</td>
+      </tr>
+      <tr>
+        <td>7</td>
+        <td>L718、L755<br><span class="code">Logic_SubBTipPhoto</span> Step1、Step4</td>
+        <td>Step1 把拍照轴 Z4 降到拍照高度，Step4 只回料头轴，Z4 未回位。</td>
+        <td>后续带 Z4 在低位执行 XY 移动，存在撞料与干涉风险；B1 侧安全判断假设 Z4 驻留原位 0。</td>
+      </tr>
+      <tr>
+        <td>8</td>
+        <td>L1219–1239<br><span class="code">Logic_ResetSignal_BTray</span>()</td>
+        <td>只复位主步与码标志；<span class="code">g_AutoBTrayUnloadStep</span>、<span class="code">g_AutoBCapTrayPickStep</span>、<span class="code">g_AutoSubBCapTrayPick</span>、<span class="code">g_AutoSubTempPlatePickStep</span>、<span class="code">g_AutoProTrayPutStep</span>、<span class="code">g_AutoSubBTrayPhoto</span>、<span class="code">g_AutoSubBTipPhoto</span>、<span class="code">g_AutoSubG3ProScan</span>、<span class="code">g_AutoSubBProScan</span>、<span class="code">CurTempTray</span>、<span class="code">CurTempIndex</span> 及全部 Timer 均未清零。</td>
+        <td>中途停机再启动时从半截步序开始，例如直接跳去放料，状态与实物不符。</td>
+      </tr>
+      <tr>
+        <td>9</td>
+        <td>L504、L515<br><span class="code">LogicSubBTempTrayG3Pick</span> Step0</td>
+        <td><span class="code">CurPickTemplate</span> 非 0/1 时静默 <span class="code">return</span>；<span class="code">FindTempPickNum</span> 返回 false 时没有 else 分支。</td>
+        <td>中转盘分配异常、或找不到与成品码配对的 G3 时，流程静默死等，无报警无超时，现场无法定位。</td>
+      </tr>
+      <tr>
+        <td>10</td>
+        <td>L348、L354<br><span class="code">Logic_SubBTrayPhoto</span> Pro、G3 分支</td>
+        <td><span class="code">InspectPick</span> 取自 <span class="code">MainData.ATrayUpCamDeal.ToolList[1]</span>、<span class="code">[2]</span>（A 侧算法对象），但 L422 触发的是 <span class="code">MainData.BTrayUpCam</span>。</td>
+        <td>算法对象与相机、标定不配套，定位结果可能整体偏移，疑似由 A 侧代码复制未替换。</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h1>四、隐患与细节问题</h1>
+
+  <p class="note">下列 9 处不直接卡死流程，但会在运行一段时间、切换料盘或并发调度时造成误动作，属于应当一并处理的技术债。</p>
+
+  <table>
+    <caption>表 2　隐患与细节问题清单（9 处）</caption>
+    <thead>
+      <tr><th style="width:1.1cm">序号</th><th style="width:3.3cm">行号与位置</th><th>问题描述</th><th style="width:4.8cm">后果</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>11</td>
+        <td>L45、L828、L844、L936、L953、L534、L542、L546、L1073<br>多个子流程</td>
+        <td>同一个 <span class="code">BTrayTimer</span> 被扫码、中转取料、放料三处共用，各处自行 <span class="code">ReSet()</span>；而扫码另有专属的 <span class="code">BTrayG3ScaneTimer</span>、<span class="code">BTrayProScaneTimer</span> 却只用于起速延时。</td>
+        <td>流程交织时定时器互相踩踏，等待时间变短或变长。</td>
+      </tr>
+      <tr>
+        <td>12</td>
+        <td>L463、L465、L477<br><span class="code">Logic_SubBTrayPhoto</span> Step6、Step5_1</td>
+        <td>状态盘写入使用 <span class="code">trayPara.WrokingMatCount</span>，而非形参 <span class="code">PhotoIndex</span>。</td>
+        <td>目前两者恰好相等；一旦调用方传入其他穴位号即写错格子。</td>
+      </tr>
+      <tr>
+        <td>13</td>
+        <td>L743–748<br><span class="code">Logic_SubBTipPhoto</span> Step3</td>
+        <td><span class="code">if (AlgoOK)</span> 与 <span class="code">else</span> 两个分支代码完全相同，都置 Step4。</td>
+        <td>下相机 OK 与 NG 无差别，NG 当 OK 继续走。</td>
+      </tr>
+      <tr>
+        <td>14</td>
+        <td>L566、L1105<br><span class="code">LogicSubBTempTrayG3Pick</span> Step4、<span class="code">BTrayPutStep</span> Step14</td>
+        <td><span class="code">BG3TipHaveMat</span>、<span class="code">BUnloadGripHaveMat</span> 的置位与 B1 站进入条件不在同一互锁内；B1 进入时不判断 <span class="code">g_AutoBTrayStep</span>。</td>
+        <td>取完 G3、放完料瞬间 B1 可能同时申请右搬运，存在抢轴风险。</td>
+      </tr>
+      <tr>
+        <td>15</td>
+        <td>L1173–1180<br><span class="code">AllRightCarryStop</span>()</td>
+        <td>该函数判断全部 10 根轴（X、Y、Z1–Z4、R1、R3、夹爪、GripperR），却在 L681、L1006、L1018、L1059、L1070 等本流程从不动作 R1、R3、夹爪的位置被使用。</td>
+        <td>任一无关轴动作即整段停等，节拍互相拖累；XY 判定宜改用 L1183 的 <span class="code">RightXYRStop()</span>。</td>
+      </tr>
+      <tr>
+        <td>16</td>
+        <td>L1198<br><span class="code">BTrayReadCode</span>()</td>
+        <td>判断中含 <span class="code">|| Para_System.bSimulaiton</span>，仿真时恒为 true；随后 L823、L931 直接取 <span class="code">OutCodeStr[0]</span>。</td>
+        <td>仿真环境下会把空串当成有效码继续执行。</td>
+      </tr>
+      <tr>
+        <td>17</td>
+        <td>L1236<br><span class="code">Logic_ResetSignal_BTray</span>()</td>
+        <td><span class="code">Memory.BFeedTipDone = true;</span> 注释写「交给 B1」，但该标志除复位外无任何读写点。</td>
+        <td>无效状态量，注释误导后续维护。</td>
+      </tr>
+      <tr>
+        <td>18</td>
+        <td>L517、L533<br><span class="code">LogicSubBTempTrayG3Pick</span> Step0、Step1</td>
+        <td><span class="code">FindTrayTargetPos(CurTempIndex, 1)</span>、<span class="code">BasePosList[1].PosZ</span> 硬编码索引 1。</td>
+        <td>参数页若增加基准位，此处会静默取错。</td>
+      </tr>
+      <tr>
+        <td>19</td>
+        <td>L566–567<br><span class="code">LogicSubBTempTrayG3Pick</span> Step4</td>
+        <td>Z1 停稳即置 <span class="code">BG3TipHaveMat = true</span> 并清码，未做真空检知确认（同类判断在 B1 侧是注释状态）。</td>
+        <td>吸空时也按取到处理，后续放料与追溯均出错。</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h1>五、修复优先级建议</h1>
+
+  <table>
+    <caption>表 3　修复优先级</caption>
+    <thead>
+      <tr><th style="width:2.2cm">优先级</th><th style="width:2.8cm">涉及条目</th><th>处理思路</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>第一优先</td><td>第 1、2、3 条</td><td>先补齐拍照 NG 的抛料与报警分支；再把两个扫码流程接入主流程，使 G3 与成品真正获得 ScaneOK 状态，否则下方拍照永远无法执行。</td></tr>
+      <tr><td>第二优先</td><td>第 4、5 条</td><td>统一 R 轴旋转语义为相对转角；放料位置改为读取视觉计算结果，并与拍照基准索引保持一致。</td></tr>
+      <tr><td>第三优先</td><td>第 6、7、8 条</td><td>补齐 NG 分拣；拍照后恢复 Z4；补全复位项，保证停机再启动状态一致。</td></tr>
+      <tr><td>第四优先</td><td>第 9、10 条及其余细节</td><td>补异常兜底与报警、修正算法对象来源、清理共用定时器与硬编码索引。</td></tr>
+    </tbody>
+  </table>
+
+  <h1>六、说明与限制</h1>
+
+  <p>已确认修正的历史问题：本轮核对时，L76 的补料条件取反、L683、L685 的侧别变量、L531 的门条件判断已在 09:54 的版本中修正，本报告不再重复列出。</p>
+
+  <p>审查方式限制：本机无 Visual Studio 与 MSBuild，且缺少 DevComponents、Halcon 等第三方引用，无法编译验证。以上结论均来自静态走查与跨文件交叉核对，未经运行验证。</p>
+
+  <p>生效条件：项目内 <span class="code">x64\Debug\BearingAssembly.exe</span> 为旧构建产物，任何改动须重新生成后才会生效。</p>
+
+  <p>建议的验证顺序：先以单站手动模式验证底盖取料与拍照，再验证成品下料与放料定位，最后联机验证 B1 与料盘模块的互锁。</p>
+
+</section>
+</body>
+</html>

@@ -1,0 +1,643 @@
+        #region 掩膜编辑（P1 事件驱动，2026-12-20 新增）
+        //===== 2026-12-20 修改：P1-1 用常驻编辑模式 + 鼠标事件状态机替代原 DrawRegion/WipeRegion 的 while+DoEvents 阻塞循环（旧实现已整段注释保留在上面）=====
+        //===== 2026-12-20 修改：P1-2 渲染改为按帧一次性绘制（底图+掩膜+当前笔画预览+笔刷光标），不再往 hObjectWithColorList 塞临时对象 =====
+        //===== 2026-12-20 修改：P1-3 笔刷由方形改为圆形（直径=尺寸，单位图像像素），尺寸框改动实时生效 =====
+        //===== 2026-12-20 修改：P1-4 新增按笔撤销/重做/清空/取消（撤销栈 20 步）=====
+
+        // 旧字段保留：其它窗体设计器里仍有 this.hWindow_Final1.brush_region = null; / final_region = null; 的赋值，不能删
+        public HObject brush_region { get; set; }//笔刷（旧方形笔刷，P1 起不再使用，仅保留兼容设计器赋值）
+        public HObject final_region { get; set; }//涂抹后的区域
+        public string LastPaintError = "";
+
+        private bool _paintEditMode = false;        //是否处于掩膜编辑模式
+        private bool _paintErase = false;           //当前工具：false=涂抹，true=擦除
+        private int _brushDiameter = 30;            //笔刷直径（图像像素）
+        private bool _paintStrokeActive = false;    //是否正在画一笔
+        private double _paintLastRow = -1, _paintLastCol = -1;   //本笔上一个点（图像坐标）
+        private double _paintHoverRow = -1, _paintHoverCol = -1; //当前鼠标位置（笔刷光标预览）
+        private HObject _paintStrokeRegion = null;  //当前这一笔累计覆盖的区域
+        private HObject _paintEntrySnapshot = null; //进入编辑前的掩膜快照（Esc 取消回滚用）
+        private List<HObject> _paintUndoStack = new List<HObject>();
+        private List<HObject> _paintRedoStack = new List<HObject>();
+        private const int PaintUndoMax = 20;
+        private DateTime _paintLastRender = DateTime.MinValue;
+        private Timer _paintRenderTimer = null;
+
+        public event Action PaintStateChanged;          //编辑状态/工具/撤销可用性变化（窗体据此同步按钮）
+        public event Action<int> BrushDiameterChanged;  //笔刷直径变化（键盘 [ ] 调整时通知窗体同步尺寸框）
+
+        public bool InPaintEditMode { get { return _paintEditMode; } }
+        public bool PaintEraseMode { get { return _paintErase; } }
+        public bool PaintCanUndo { get { return _paintEditMode && _paintUndoStack.Count > 0; } }
+        public bool PaintCanRedo { get { return _paintEditMode && _paintRedoStack.Count > 0; } }
+        public int BrushDiameter { get { return _brushDiameter; } }
+
+        /// <summary>
+        /// 进入掩膜编辑模式；已在编辑中时仅切换工具（涂抹/擦除），不重置快照与撤销栈。
+        /// </summary>
+        public bool BeginPaintEdit(bool erase)
+        {
+            try
+            {
+                if (this.Image == null)
+                {
+                    LastPaintError = "图像未加载";
+                    return false;
+                }
+                if (final_region == null)
+                    final_region = new HObject();
+                int w, h;
+                this.Image.GetImageSize(out w, out h);
+                //旧版在窗体按钮处理器里设置 width/height，P1 统一在这里按当前图像设置
+                HSystem.SetSystem((HTuple)"width", w);
+                HSystem.SetSystem((HTuple)"height", h);
+                if (!_paintEditMode)
+                {
+                    //真正进入编辑：记录进入前快照（Esc 取消用），清空撤销/重做栈
+                    _paintEntrySnapshot = ClonePaintRegion(final_region);
+                    ClearPaintStacks();
+                    DisposePaintStroke();
+                    _paintStrokeActive = false;
+                    _paintHoverRow = -1;
+                    _paintHoverCol = -1;
+                    _paintEditMode = true;
+                    this.DrawModel = true;
+                }
+                else if (_paintStrokeActive)
+                {
+                    FinishPaintStroke();
+                }
+                _paintErase = erase;
+                this.Focus();
+                RenderPaintScene();
+                RaisePaintStateChanged();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LastPaintError = ex.Message;
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 结束掩膜编辑模式；commit=true 保留本次改动，false 回滚到进入编辑前。
+        /// </summary>
+        public void EndPaintEdit(bool commit)
+        {
+            if (!_paintEditMode)
+                return;
+            try
+            {
+                if (_paintStrokeActive)
+                    FinishPaintStroke();
+                if (!commit)
+                {
+                    if (final_region != null)
+                        final_region.Dispose();
+                    final_region = _paintEntrySnapshot != null ? _paintEntrySnapshot : new HObject();
+                    _paintEntrySnapshot = null;
+                }
+                else if (_paintEntrySnapshot != null)
+                {
+                    _paintEntrySnapshot.Dispose();
+                    _paintEntrySnapshot = null;
+                }
+                DisposePaintStroke();
+                _paintStrokeActive = false;
+                _paintHoverRow = -1;
+                _paintHoverCol = -1;
+                ClearPaintStacks();
+                _paintEditMode = false;
+                if (_paintRenderTimer != null)
+                    _paintRenderTimer.Stop();
+                this.DrawModel = false;
+                //退出后用统一的掩膜叠加项显示（替换上一份），并整窗重绘恢复其它叠加层和 ROI
+                if (this.viewWindow != null && this.viewWindow._hWndCtrl != null)
+                {
+                    this.viewWindow._hWndCtrl.SetMaskOverlay(final_region, "red");
+                    this.viewWindow._hWndCtrl.repaint();
+                }
+            }
+            catch (Exception ex)
+            {
+                LastPaintError = ex.Message;
+            }
+            RaisePaintStateChanged();
+        }
+
+        /// <summary>
+        /// 切换当前工具（涂抹/擦除），不退出编辑模式。
+        /// </summary>
+        public void SetPaintTool(bool erase)
+        {
+            if (!_paintEditMode)
+                return;
+            if (_paintStrokeActive)
+                FinishPaintStroke();
+            _paintErase = erase;
+            RaisePaintStateChanged();
+            RenderPaintScene();
+        }
+
+        /// <summary>
+        /// 设置笔刷直径（图像像素，1~500），编辑中立即生效。
+        /// </summary>
+        public void SetBrushDiameter(int d)
+        {
+            if (d < 1) d = 1;
+            if (d > 500) d = 500;
+            if (d == _brushDiameter)
+                return;
+            _brushDiameter = d;
+            if (_paintEditMode)
+            {
+                //拖到一半改尺寸：先结束当前笔，避免同一笔前后粗细不一致
+                if (_paintStrokeActive)
+                    FinishPaintStroke();
+                RenderPaintScene();
+            }
+            Action<int> handler = BrushDiameterChanged;
+            if (handler != null)
+            {
+                try { handler(_brushDiameter); }
+                catch (Exception) { }
+            }
+        }
+
+        /// <summary>
+        /// 撤销上一笔。
+        /// </summary>
+        public void PaintUndo()
+        {
+            if (!_paintEditMode || _paintStrokeActive)
+                return;
+            if (_paintUndoStack.Count == 0)
+                return;
+            try
+            {
+                _paintRedoStack.Add(ClonePaintRegion(final_region));
+                int last = _paintUndoStack.Count - 1;
+                HObject prev = _paintUndoStack[last];
+                _paintUndoStack.RemoveAt(last);
+                if (final_region != null)
+                    final_region.Dispose();
+                final_region = prev;
+            }
+            catch (Exception ex)
+            {
+                LastPaintError = ex.Message;
+            }
+            RenderPaintScene();
+            RaisePaintStateChanged();
+        }
+
+        /// <summary>
+        /// 重做上一次撤销的笔画。
+        /// </summary>
+        public void PaintRedo()
+        {
+            if (!_paintEditMode || _paintStrokeActive)
+                return;
+            if (_paintRedoStack.Count == 0)
+                return;
+            try
+            {
+                _paintUndoStack.Add(ClonePaintRegion(final_region));
+                if (_paintUndoStack.Count > PaintUndoMax)
+                {
+                    _paintUndoStack[0].Dispose();
+                    _paintUndoStack.RemoveAt(0);
+                }
+                int last = _paintRedoStack.Count - 1;
+                HObject next = _paintRedoStack[last];
+                _paintRedoStack.RemoveAt(last);
+                if (final_region != null)
+                    final_region.Dispose();
+                final_region = next;
+            }
+            catch (Exception ex)
+            {
+                LastPaintError = ex.Message;
+            }
+            RenderPaintScene();
+            RaisePaintStateChanged();
+        }
+
+        /// <summary>
+        /// 清空整个掩膜（可撤销）；清空后保持“未初始化=无掩膜”的语义，避免保存空 region 影响算法。
+        /// </summary>
+        public void PaintClear()
+        {
+            if (!_paintEditMode || _paintStrokeActive)
+                return;
+            try
+            {
+                PushPaintUndoSnapshot();
+                if (final_region != null)
+                    final_region.Dispose();
+                final_region = new HObject();
+            }
+            catch (Exception ex)
+            {
+                LastPaintError = ex.Message;
+            }
+            RenderPaintScene();
+            RaisePaintStateChanged();
+        }
+
+        /// <summary>
+        /// 取消本次编辑：回滚到进入编辑前的掩膜并退出（Esc）。
+        /// </summary>
+        public void PaintCancel()
+        {
+            if (!_paintEditMode)
+                return;
+            EndPaintEdit(false);
+        }
+
+        private HObject ClonePaintRegion(HObject src)
+        {
+            if (src == null || !src.IsInitialized())
+                return new HObject();
+            return new HObject(src);
+        }
+
+        private void PushPaintUndoSnapshot()
+        {
+            _paintUndoStack.Add(ClonePaintRegion(final_region));
+            if (_paintUndoStack.Count > PaintUndoMax)
+            {
+                _paintUndoStack[0].Dispose();
+                _paintUndoStack.RemoveAt(0);
+            }
+            //新的一笔开始后重做链失效
+            for (int i = 0; i < _paintRedoStack.Count; i++)
+                _paintRedoStack[i].Dispose();
+            _paintRedoStack.Clear();
+        }
+
+        private void ClearPaintStacks()
+        {
+            for (int i = 0; i < _paintUndoStack.Count; i++)
+                _paintUndoStack[i].Dispose();
+            _paintUndoStack.Clear();
+            for (int i = 0; i < _paintRedoStack.Count; i++)
+                _paintRedoStack[i].Dispose();
+            _paintRedoStack.Clear();
+        }
+
+        private void DisposePaintStroke()
+        {
+            if (_paintStrokeRegion != null)
+            {
+                _paintStrokeRegion.Dispose();
+                _paintStrokeRegion = null;
+            }
+        }
+
+        /// <summary>
+        /// 生成以 (row,col) 为圆心、直径=_brushDiameter 的圆形笔刷。
+        /// </summary>
+        private HObject GenPaintBrush(double row, double col)
+        {
+            double rad = _brushDiameter / 2.0;
+            if (rad < 0.5) rad = 0.5;
+            HObject circle;
+            HOperatorSet.GenCircle(out circle, row, col, rad);
+            return circle;
+        }
+
+        /// <summary>
+        /// 把上一坐标到当前坐标之间的轨迹按笔刷半径插值成连续圆点，合并进当前笔画区域，避免快速拖动断点。
+        /// </summary>
+        private void AddPaintSegment(double r0, double c0, double r1, double c1)
+        {
+            try
+            {
+                double rad = _brushDiameter / 2.0;
+                if (rad < 0.5) rad = 0.5;
+                double dr = r1 - r0;
+                double dc = c1 - c0;
+                double len = Math.Sqrt(dr * dr + dc * dc);
+                int n = 0;
+                if (len > 0.0001)
+                {
+                    //步长不超过 0.7*半径，保证相邻圆点重叠；一次移动过长时上限 300 个点防止卡顿
+                    double step = rad * 0.7;
+                    n = (int)Math.Ceiling(len / step);
+                    if (n > 300) n = 300;
+                }
+                HObject acc = null;
+                try
+                {
+                    for (int i = 0; i <= n; i++)
+                    {
+                        double t = n == 0 ? 1.0 : (double)i / n;
+                        double r = r0 + dr * t;
+                        double c = c0 + dc * t;
+                        HObject circle = GenPaintBrush(r, c);
+                        if (acc == null)
+                        {
+                            acc = circle;
+                        }
+                        else
+                        {
+                            HObject tmp;
+                            HOperatorSet.Union2(acc, circle, out tmp);
+                            acc.Dispose();
+                            circle.Dispose();
+                            acc = tmp;
+                        }
+                    }
+                    if (acc != null)
+                    {
+                        if (_paintStrokeRegion == null || !_paintStrokeRegion.IsInitialized())
+                        {
+                            _paintStrokeRegion = acc;
+                        }
+                        else
+                        {
+                            HObject tmp;
+                            HOperatorSet.Union2(_paintStrokeRegion, acc, out tmp);
+                            _paintStrokeRegion.Dispose();
+                            _paintStrokeRegion = tmp;
+                            acc.Dispose();
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    LastPaintError = ex.Message;
+                    if (acc != null)
+                        acc.Dispose();
+                }
+            }
+            catch (Exception ex)
+            {
+                LastPaintError = ex.Message;
+            }
+        }
+
+        /// <summary>
+        /// 结束当前这一笔并把这一笔合并进 final_region（涂抹=并集，擦除=差集）。
+        /// </summary>
+        private void FinishPaintStroke()
+        {
+            if (!_paintStrokeActive)
+                return;
+            _paintStrokeActive = false;
+            try
+            {
+                if (_paintStrokeRegion != null && _paintStrokeRegion.IsInitialized())
+                {
+                    if (final_region == null || !final_region.IsInitialized())
+                    {
+                        //原来没有掩膜：涂抹直接以本笔为掩膜；擦除不会凭空生成掩膜（旧代码此时会把笔刷当掩膜，已修正）
+                        if (!_paintErase)
+                            final_region = new HObject(_paintStrokeRegion);
+                    }
+                    else
+                    {
+                        HObject result;
+                        if (_paintErase)
+                            HOperatorSet.Difference(final_region, _paintStrokeRegion, out result);
+                        else
+                            HOperatorSet.Union2(final_region, _paintStrokeRegion, out result);
+                        final_region.Dispose();
+                        final_region = result;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                LastPaintError = ex.Message;
+            }
+            DisposePaintStroke();
+            _paintLastRow = -1;
+            _paintLastCol = -1;
+            RenderPaintScene();
+            RaisePaintStateChanged();
+        }
+
+        private void RaisePaintStateChanged()
+        {
+            Action handler = PaintStateChanged;
+            if (handler != null)
+            {
+                try { handler(); }
+                catch (Exception ex) { LastPaintError = ex.Message; }
+            }
+        }
+
+        private void RequestPaintRender()
+        {
+            if (!_paintEditMode)
+                return;
+            DateTime now = DateTime.Now;
+            if ((now - _paintLastRender).TotalMilliseconds >= 33)
+            {
+                if (_paintRenderTimer != null)
+                    _paintRenderTimer.Stop();
+                RenderPaintScene();
+            }
+            else if (_paintRenderTimer != null && !_paintRenderTimer.Enabled)
+            {
+                _paintRenderTimer.Start();
+            }
+        }
+
+        private void PaintRenderTimer_Tick(object sender, EventArgs e)
+        {
+            if (_paintRenderTimer != null)
+                _paintRenderTimer.Stop();
+            if (_paintEditMode)
+                RenderPaintScene();
+        }
+
+        /// <summary>
+        /// 编辑模式下的整帧绘制：底图 → 已提交掩膜(半透明红) → 当前笔画预览(涂抹并集/擦除差集) → 笔刷光标轮廓。
+        /// </summary>
+        private void RenderPaintScene()
+        {
+            if (!_paintEditMode || this.Image == null)
+                return;
+            if (this.viewWindow == null || this.viewWindow._hWndCtrl == null)
+                return;
+            HTuple window = hv_window;
+            _paintLastRender = DateTime.Now;
+            try
+            {
+                HOperatorSet.SetSystem("flush_graphic", "false");
+                //1) 底图
+                HOperatorSet.DispObj(this.Image, window);
+                //2) 掩膜（含当前笔画实时预览）
+                bool hasFinal = final_region != null && final_region.IsInitialized();
+                bool hasStroke = _paintStrokeRegion != null && _paintStrokeRegion.IsInitialized();
+                HObject shown = null;
+                try
+                {
+                    if (hasFinal && hasStroke)
+                    {
+                        if (_paintErase)
+                            HOperatorSet.Difference(final_region, _paintStrokeRegion, out shown);
+                        else
+                            HOperatorSet.Union2(final_region, _paintStrokeRegion, out shown);
+                    }
+                    else if (hasFinal)
+                    {
+                        shown = new HObject(final_region);
+                    }
+                    else if (hasStroke && !_paintErase)
+                    {
+                        shown = new HObject(_paintStrokeRegion);
+                    }
+                    if (shown != null && shown.IsInitialized())
+                    {
+                        HOperatorSet.SetDraw(window, "fill");
+                        HOperatorSet.SetColor(window, "red");
+                        HOperatorSet.SetRgba(window, 255, 0, 0, 75);
+                        HOperatorSet.DispObj(shown, window);
+                    }
+                }
+                finally
+                {
+                    if (shown != null)
+                        shown.Dispose();
+                }
+                //3) 笔刷光标（实际落笔范围）
+                if (_paintHoverRow >= 0 && _paintHoverCol >= 0)
+                {
+                    double rad = _brushDiameter / 2.0;
+                    if (rad < 0.5) rad = 0.5;
+                    HObject cursor;
+                    HOperatorSet.GenCircle(out cursor, _paintHoverRow, _paintHoverCol, rad);
+                    try
+                    {
+                        HOperatorSet.SetDraw(window, "margin");
+                        HOperatorSet.SetColor(window, "white");
+                        HOperatorSet.DispObj(cursor, window);
+                    }
+                    finally
+                    {
+                        cursor.Dispose();
+                    }
+                }
+                //恢复默认绘制状态
+                HOperatorSet.SetDraw(window, "margin");
+                HOperatorSet.SetColor(window, "green");
+                HOperatorSet.SetSystem("flush_graphic", "true");
+            }
+            catch (Exception ex)
+            {
+                LastPaintError = ex.Message;
+                try { HOperatorSet.SetSystem("flush_graphic", "true"); }
+                catch (Exception) { }
+            }
+        }
+
+        private void mCtrl_HWindow_PaintMouseDown(object sender, HMouseEventArgs e)
+        {
+            if (!_paintEditMode)
+                return;
+            try
+            {
+                double row, col;
+                this.viewWindow._hWndCtrl.WindowToImage(e.X, e.Y, out row, out col);
+                if (e.Button == MouseButtons.Right)
+                {
+                    //沿用旧习惯：右键=完成并退出编辑
+                    if (_paintStrokeActive)
+                        FinishPaintStroke();
+                    EndPaintEdit(true);
+                    return;
+                }
+                if (e.Button == MouseButtons.Left)
+                {
+                    if (_paintStrokeActive)
+                        FinishPaintStroke();
+                    PushPaintUndoSnapshot();
+                    _paintStrokeActive = true;
+                    _paintLastRow = row;
+                    _paintLastCol = col;
+                    _paintHoverRow = row;
+                    _paintHoverCol = col;
+                    DisposePaintStroke();
+                    _paintStrokeRegion = GenPaintBrush(row, col);
+                    RenderPaintScene();
+                    RaisePaintStateChanged();
+                }
+            }
+            catch (Exception ex)
+            {
+                LastPaintError = ex.Message;
+            }
+        }
+
+        private void mCtrl_HWindow_PaintMouseMove(object sender, HMouseEventArgs e)
+        {
+            if (!_paintEditMode)
+                return;
+            try
+            {
+                double row, col;
+                this.viewWindow._hWndCtrl.WindowToImage(e.X, e.Y, out row, out col);
+                _paintHoverRow = row;
+                _paintHoverCol = col;
+                if (_paintStrokeActive)
+                {
+                    AddPaintSegment(_paintLastRow, _paintLastCol, row, col);
+                    _paintLastRow = row;
+                    _paintLastCol = col;
+                }
+                RequestPaintRender();
+            }
+            catch (Exception ex)
+            {
+                LastPaintError = ex.Message;
+            }
+        }
+
+        private void mCtrl_HWindow_PaintMouseUp(object sender, HMouseEventArgs e)
+        {
+            if (!_paintEditMode)
+                return;
+            try
+            {
+                if (!_paintStrokeActive)
+                    return;
+                FinishPaintStroke();
+                double row, col;
+                this.viewWindow._hWndCtrl.WindowToImage(e.X, e.Y, out row, out col);
+                _paintHoverRow = row;
+                _paintHoverCol = col;
+                RenderPaintScene();
+            }
+            catch (Exception ex)
+            {
+                LastPaintError = ex.Message;
+            }
+        }
+
+        /// <summary>
+        /// 获取当前涂抹区域
+        /// </summary>
+        /// <returns></returns>
+        public HRegion GetPaintRegion()
+        {
+            if (this.final_region != null && this.final_region.IsInitialized())
+            {
+                var region = new HRegion(final_region);
+                return region;
+            }
+            return null;
+        }
+
+        public void SetPaintRegion(HRegion reg)
+        {
+            //===== 2026-12-20 修改：P1-8 正在编辑掩膜时被外部设置掩膜（切换工具/加载参数），先结束编辑避免状态错位 =====
+            if (_paintEditMode)
+                EndPaintEdit(false);
+            final_region = reg;
+        }
+        #endregion

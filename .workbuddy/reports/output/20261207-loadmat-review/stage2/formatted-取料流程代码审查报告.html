@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="docx-page-size" content="A4">
+<title>A侧Tray盘取料流程代码审查报告</title>
+<style>
+:root{
+  --fs-cover-title: 26pt;
+  --fs-cover-sub: 13pt;
+  --fs-h1: 17pt;
+  --fs-h2: 13.5pt;
+  --fs-body: 12pt;
+  --fs-table: 10.5pt;
+  --fs-small: 10.5pt;
+  --ff-body: "宋体";
+  --ff-heading: "黑体";
+  --fw-bold: 700;
+  --fw-normal: 400;
+  --color-primary: #17385E;
+  --color-text: #1F2328;
+  --color-muted: #5A6472;
+  --color-border: #C9D2DE;
+  --color-bg: #F4F6F9;
+  --color-th: #E4EAF2;
+  --color-accent: #A8321E;
+  --color-white: #FFFFFF;
+  --spacing-paragraph: 0.55em;
+  --spacing-section: 1.6em;
+  --spacing-block: 0.8em;
+  --page-content-width: 15.6cm;
+  --margin-page: 2.4cm;
+}
+@page{
+  margin: var(--margin-page);
+  @bottom-center { content: counter(page); }
+}
+@page cover{
+  @bottom-center { content: none; }
+}
+section[role="cover"]{ page: cover; }
+body{
+  max-width: var(--page-content-width);
+  margin-left: auto;
+  margin-right: auto;
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  color: var(--color-text);
+  line-height: 1.75;
+}
+h1{
+  font-family: var(--ff-heading);
+  font-size: var(--fs-h1);
+  font-weight: var(--fw-bold);
+  color: var(--color-primary);
+  text-align: left;
+  margin-top: var(--spacing-section);
+  margin-bottom: var(--spacing-block);
+  letter-spacing: 0.02em;
+}
+h2{
+  font-family: var(--ff-heading);
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-bold);
+  color: var(--color-primary);
+  text-align: left;
+  margin-top: var(--spacing-block);
+  margin-bottom: 0.4em;
+}
+p{
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  color: var(--color-text);
+  text-align: justify;
+  text-indent: 2em;
+  line-height: 1.75;
+  margin-top: var(--spacing-paragraph);
+  margin-bottom: var(--spacing-paragraph);
+}
+table{
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: var(--spacing-block);
+  margin-bottom: var(--spacing-block);
+}
+caption{
+  font-family: var(--ff-heading);
+  font-size: var(--fs-small);
+  color: var(--color-muted);
+  text-align: left;
+  text-indent: 0;
+  padding-bottom: 0.3em;
+}
+th{
+  font-family: var(--ff-heading);
+  font-size: var(--fs-table);
+  font-weight: var(--fw-bold);
+  color: var(--color-primary);
+  background: var(--color-th);
+  border: 1px solid var(--color-border);
+  padding: 5px 7px;
+  text-align: left;
+  text-indent: 0;
+  vertical-align: middle;
+}
+td{
+  font-family: var(--ff-body);
+  font-size: var(--fs-table);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  padding: 5px 7px;
+  text-align: left;
+  text-indent: 0;
+  vertical-align: top;
+  line-height: 1.6;
+}
+td.kv-key{
+  font-family: var(--ff-heading);
+  font-weight: var(--fw-bold);
+  color: var(--color-primary);
+  background: var(--color-bg);
+  width: 3.1cm;
+}
+td.card-cell{
+  background: var(--color-bg);
+  font-size: var(--fs-table);
+  padding: 9px 11px;
+}
+p.card-head{
+  font-family: var(--ff-heading);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
+  color: var(--color-primary);
+  text-indent: 0;
+  margin-top: 0;
+  margin-bottom: 0.35em;
+}
+p.card-item{
+  font-size: var(--fs-table);
+  text-indent: 0;
+  margin-top: 0.15em;
+  margin-bottom: 0.15em;
+  line-height: 1.6;
+}
+ul,ol{
+  margin-top: var(--spacing-paragraph);
+  margin-bottom: var(--spacing-block);
+  padding-left: 2.2em;
+}
+li{
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  color: var(--color-text);
+  text-align: justify;
+  line-height: 1.75;
+  margin-bottom: 0.25em;
+}
+.cover-kicker{
+  font-family: var(--ff-heading);
+  font-size: var(--fs-cover-sub);
+  color: var(--color-muted);
+  text-align: center;
+  text-indent: 0;
+  letter-spacing: 0.35em;
+  margin-top: 4.2cm;
+  margin-bottom: 0.8em;
+}
+.cover-title{
+  font-family: var(--ff-heading);
+  font-size: var(--fs-cover-title);
+  font-weight: var(--fw-bold);
+  color: var(--color-primary);
+  text-align: center;
+  text-indent: 0;
+  line-height: 1.5;
+  margin-top: 0;
+  margin-bottom: 0.5em;
+}
+.cover-sub{
+  font-family: var(--ff-body);
+  font-size: var(--fs-cover-sub);
+  color: var(--color-muted);
+  text-align: center;
+  text-indent: 0;
+  margin-top: 0;
+  margin-bottom: 1.6em;
+}
+.cover-meta td{
+  font-size: var(--fs-table);
+}
+.cover-date{
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  color: var(--color-text);
+  text-align: center;
+  text-indent: 0;
+  margin-top: 3.2cm;
+}
+nav.doc-toc{ margin-top: 1.4cm; }
+p.toc-title{
+  font-family: var(--ff-heading);
+  font-size: var(--fs-h1);
+  font-weight: var(--fw-bold);
+  color: var(--color-primary);
+  text-align: center;
+  text-indent: 0;
+  margin-bottom: 1.1em;
+}
+.toc-list, .toc-list ol, .toc-list ul{ list-style: none; }
+.toc-list{
+  margin-top: 0;
+  padding-left: 0;
+}
+.toc-list > li{
+  font-family: var(--ff-heading);
+  font-size: var(--fs-body);
+  color: var(--color-text);
+  line-height: 2.05;
+  margin-bottom: 0;
+}
+.toc-list ol{ padding-left: 1.8em; margin-top: 0; }
+.toc-list ol > li{
+  font-family: var(--ff-body);
+  font-size: var(--fs-small);
+  color: var(--color-muted);
+  line-height: 1.85;
+  margin-bottom: 0;
+}
+a{ color: var(--color-text); text-decoration: none; }
+</style>
+</head>
+<body>
+
+<section role="cover">
+  <p class="cover-kicker">技术审查报告</p>
+  <p class="cover-title">A 侧 Tray 盘取料流程<br>代码审查报告</p>
+  <p class="cover-sub">MainProcess.AutoRun.3.LoadMat.cs（外壳 / G2 / G3 三件取料 · 扫码 · 下相机 · 交接）</p>
+  <table class="cover-meta">
+    <tbody>
+      <tr><td class="kv-key">审查对象</td><td>MainCode/08—MainLogicMotion/AutoRunProcess/SiloFeedAutoProcess/MainProcess.AutoRun.3.LoadMat.cs</td></tr>
+      <tr><td class="kv-key">文件规模</td><td>1503 行，文件时间 2026-12-07 22:34</td></tr>
+      <tr><td class="kv-key">问题统计</td><td>致命 2 项（P0）、重要 5 项（P1）、一般 12 项（P2）</td></tr>
+      <tr><td class="kv-key">审查结论</td><td>无编译错误；主流程串联正确；但存在 2 项打件前必须处理的缺陷</td></tr>
+    </tbody>
+  </table>
+  <p class="cover-date">2026 年 12 月 7 日</p>
+</section>
+
+<section role="cover">
+  <nav class="doc-toc" aria-label="文档目录">
+    <p class="toc-title">目　录</p>
+    <ol class="toc-list">
+      <li><a href="#section-1">一、审查概况</a></li>
+      <li><a href="#section-2">二、致命问题（P0）</a>
+        <ol>
+          <li><a href="#section-2-1">（一）交接后未复位「三件状态」，第二拍起不扫码、不拍下相机、直接判 OK</a></li>
+          <li><a href="#section-2-2">（二）Step60 在 Z 尚未回到等待高度时就置 AFeedTipPutReady</a></li>
+        </ol>
+      </li>
+      <li><a href="#section-3">三、重要问题（P1）</a>
+        <ol>
+          <li><a href="#section-3-1">（一）抛料流程会把「好的那件」一起扔掉</a></li>
+          <li><a href="#section-3-2">（二）抛料位坐标全是占位 0，未示教就上机必撞</a></li>
+          <li><a href="#section-3-3">（三）ScanRotateDeg = 1 与注释「转满一圈」矛盾</a></li>
+          <li><a href="#section-3-4">（四）扫码流程与拍照 / 取料流程没有互锁</a></li>
+          <li><a href="#section-3-5">（五）取料角度 OutTargetDeg 从未被赋值，R 轴恒去 0 度</a></li>
+        </ol>
+      </li>
+      <li><a href="#section-4">四、一般问题（P2）</a></li>
+      <li><a href="#section-5">五、已确认修复与本轮更正</a></li>
+      <li><a href="#section-6">六、静态检查结果</a></li>
+      <li><a href="#section-7">七、修复优先级建议</a></li>
+    </ol>
+  </nav>
+</section>
+
+<section role="body" data-page-restart="1">
+
+  <h1 id="section-1">一、审查概况</h1>
+  <p>本次审查针对 A 侧 Tray 盘取料模块的全部主流程与四个子流程，覆盖外壳、G2、G3 三件料从料盘拍照定位、取料、运动中扫码、下相机判定，到交接给 A1 或抛料为止的完整链路。审查采用全文分段通读与跨文件交叉核对相结合的方式，重点核对了状态复位点、交接时序与调用关系。</p>
+  <table>
+    <tbody>
+      <tr><td class="kv-key">审查文件</td><td>MainProcess.AutoRun.3.LoadMat.cs（主流程 Logic_TrayPickMain、扫码主流程 Logic_ATipScanMain，子流程 Logic_SubTrayPhoto / Logic_SubTrayPick / Logic_SubTipAscane / Logic_SubTipPhoto / Logic_SubTipThrow）</td></tr>
+      <tr><td class="kv-key">关联文件</td><td>Signal_Memory.cs、MainProcess.Step.AutoRun.cs、MainProcess_RotaryStation_LogicA1.cs</td></tr>
+      <tr><td class="kv-key">审查范围</td><td>三件料的「拍照定位 → 取料 → 扫码 → 下相机 → 判定 → 交接 / 抛料」全链路，以及步骤变量复位、状态数组生命周期</td></tr>
+      <tr><td class="kv-key">审查方法</td><td>全文逐段通读；跨文件核对状态复位点与交接时序；静态检查括号配平、文件编码、枚举定义、不可达代码</td></tr>
+      <tr><td class="kv-key">审查结论</td><td>编译层面无错误，主流程步骤串联正确（Step20→Step21、Step30→Step31、Step54→Step55 等跳转均无误）。但存在 2 项 P0 级功能缺陷与 4 项 P1 级问题，其中 P0-1 会导致从第二拍起整条质量判定链路形同虚设，须在打件前处理。</td></tr>
+    </tbody>
+  </table>
+
+  <table class="executive-summary">
+    <tbody>
+      <tr>
+        <td class="card-cell">
+          <p class="card-head">执行摘要</p>
+          <p class="card-item">一、P0-1：交接完成后没有复位三件料的扫码 / 拍照状态，从第二次取料起不扫码、不拍下相机，直接沿用上一拍的判定结果交料，追溯数据与质量拦截同时失效，且界面无任何提示。</p>
+          <p class="card-item">二、P0-2：下相机拍完后只「发出」回等待高度的指令就判定完成，主流程随即放行交接，三个头可能仍处于低位就被 XY 带着平移，属撞机隐患。</p>
+          <p class="card-item">三、P1 级五项：抛料会把同组好料一起扔掉、抛料位坐标仍是占位 0、扫码旋转量只有 1 度、扫码与取料两条流程没有互锁、取料角度字段从未赋值导致 R 轴恒去 0 度。</p>
+          <p class="card-item">四、另有 12 项 P2 级问题（健壮性、死代码、口径不一致、一处编译告警），不影响当前动作，可在下一轮整理时一并处理。</p>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h1 id="section-2">二、致命问题（P0）</h1>
+  <p>以下两项问题不涉及语法错误，但都会在正常生产节拍中持续发生，属于「机器能动、但结果不可信」或「可能撞机」的类型，优先级高于其余所有条目。</p>
+
+  <h2 id="section-2-1">（一）交接后未复位「三件状态」，第二拍起不扫码、不拍下相机、直接判 OK</h2>
+  <table>
+    <tbody>
+      <tr><td class="kv-key">位置</td><td>LoadMat.cs L1051 ResetAllMatStatus()（全项目零调用）；LogicA1.cs L106 / L168 / L380-381</td></tr>
+      <tr><td class="kv-key">现状</td><td>Memory.ATipStatueArry 置回 intial 的地方只有两处：抛料时的 ClearHaveMatStatue（L1413）与回零时的 HomeResetLogicalMemory（Signal_Memory L185）。正常交接路径下，A1 只清三个 HaveMat 标志和 AFeedTipPutReady，不碰状态数组，也不清 AAllTipScanDone 与 g_TrayCode。</td></tr>
+      <tr><td class="kv-key">失效链路</td><td>第二拍开始：① 扫码主流程 Step1 / Step5 / Step10（L77 / L108 / L139）判「== intial」不成立，三件全部跳过，Step20 又把 AAllTipScanDone 直接置 true；② 下相机 Logic_SubTipPhoto 的 Step0（L888）判「!= ScaneOK」立即 StepDone，三件都不拍；③ Step60（L529）的 ChckATipStatueOK() 因状态值仍是 DownPhotoOK(2) 立刻为真，直接置 AFeedTipPutReady。</td></tr>
+      <tr><td class="kv-key">影响</td><td>从第二拍起设备「全速空跑」：不读码、不做下相机判定，二维码与判定结果全部沿用上一拍的旧值（甚至空码）。追溯数据与质量拦截同时失效，且无任何报警提示，现场很难通过界面察觉。</td></tr>
+      <tr><td class="kv-key">建议</td><td>在交接完成时（A1 清完 AFeedTipPutReady 之后）或 Step60 置 ready 之前调用一次完整复位：ATipStatueArry[0..2] 置 intial、AAllTipScanDone 置 false、g_TrayCode 与 g_TrayScanRetry、g_TrayPhotoFail 清零。现成的 ResetAllMatStatus() 正是位置，但目前既无人调用，内部也漏了状态数组与 AAllTipScanDone 两项。</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="section-2-2">（二）Step60 在 Z 尚未回到等待高度时就置 AFeedTipPutReady</h2>
+  <table>
+    <tbody>
+      <tr><td class="kv-key">位置</td><td>LoadMat.cs L943-961（Logic_SubTipPhoto 的 Step4）、L527-540（Step60）；LogicA1.cs L71-82（A1 Step2）</td></tr>
+      <tr><td class="kv-key">现状</td><td>Step4 只要当前 Z 停稳就「发出」回等待高度的指令并立刻置 StepDone，不等到位；主流程同一拍进入 Step60 置 ready；A1 的 Step2 注释写着「Z 安全判断」，实际只查 LeftCarryX、LeftCarryY、LeftCarryGripperR，随后即发 X / Y 移动。</td></tr>
+      <tr><td class="kv-key">影响</td><td>三个头（Z2 / Z3 / Z4）还停在下相机拍照低位往上升时，XY 已经开始平移。低位头平移属于典型撞机与刮擦工况；本文件 L280 自身的注释也写过「扫完必须提回去，否则下一步 XY 会带着料刮枪」，此处等价于没有等。</td></tr>
+      <tr><td class="kv-key">建议</td><td>Step4 改为「发出上升指令 → 新增一步判 Z 到位 → 再 StepDone」；或至少在 Step60 判定前加 AllCarryAxisStop()，把「三头全部停稳」作为放行条件。</td></tr>
+    </tbody>
+  </table>
+
+  <h1 id="section-3">三、重要问题（P1）</h1>
+  <p>以下五项在特定条件下才会触发，但一旦触发要么造成物料浪费与停线，要么直接带来撞机风险，建议在本轮一并处理。</p>
+
+  <h2 id="section-3-1">（一）抛料流程会把「好的那件」一起扔掉</h2>
+  <table>
+    <tbody>
+      <tr><td class="kv-key">位置</td><td>LoadMat.cs L563-593（Step75 → G2ThrowStep76 → G3ThrowStep77）</td></tr>
+      <tr><td class="kv-key">现状</td><td>Step75 只有在 G2 且 G3 都是 DownPhotoOK 时才回 Step0；否则进 Step76 抛 G2，G2 抛完不重新判 G3 状态直接进 Step77 抛 G3。ShellThrowStep71 之后同样不会回头判 G2 / G3。</td></tr>
+      <tr><td class="kv-key">影响</td><td>只有 G3 判定 NG 时，合格的 G2 也被抛掉；只有 G2 NG 时合格的 G3 也被抛掉。按现有写法，抛料实际是「一件 NG → 同组报废」，与逐件判定的初衷不一致。</td></tr>
+      <tr><td class="kv-key">建议</td><td>若工艺确实要求 G2 / G3 配对报废，请在注释中写明依据；若不是，Step76 完成后应先判 G3 状态再决定是否进 Step77，与 Step70 判外壳的写法保持一致。</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="section-3-2">（二）抛料位坐标全是占位 0，未示教就上机必撞</h2>
+  <table>
+    <tbody>
+      <tr><td class="kv-key">位置</td><td>LoadMat.cs L1463-1466</td></tr>
+      <tr><td class="kv-key">现状</td><td>RejectXArry / RejectYArry / RejectZArry 三个数组全部初始化为 0，注释标着「TODO（审核点17）」，尚无任何示教数据入口。</td></tr>
+      <tr><td class="kv-key">影响</td><td>只要触发一次抛料，XY 就会开到坐标 0、Z 下到 0 位置，属直接撞机风险。由于抛料是异常分支，调试时容易被忽略。</td></tr>
+      <tr><td class="kv-key">建议</td><td>上机前必须示教并填入；建议改为从参数页读取，并增加「未示教（三组全为 0）时禁止抛料并报警」的保护，避免漏配直接动作。</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="section-3-3">（三）ScanRotateDeg = 1 与注释「转满一圈」矛盾</h2>
+  <table>
+    <tbody>
+      <tr><td class="kv-key">位置</td><td>LoadMat.cs L1450-1451</td></tr>
+      <tr><td class="kv-key">现状</td><td>注释写「转满一圈让扫码枪找码」，常量值却是 1。</td></tr>
+      <tr><td class="kv-key">影响</td><td>G2 / G3 的 R 轴单位为「度」，只转 1 度；外壳 R 是电爪旋转（单位 0.1 度），只转 0.1 度。实际效果是「静止读一次码」，ScanRetryLimit = 3 的三次重扫也随之失去意义，扫码成功率会明显偏低。</td></tr>
+      <tr><td class="kv-key">建议</td><td>按实际需求改成 360（或 3600，视该轴单位口径），并核对 ScanRotateStartDeg 的起点是否与之匹配。</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="section-3-4">（四）扫码流程与拍照 / 取料流程没有互锁</h2>
+  <table>
+    <tbody>
+      <tr><td class="kv-key">位置</td><td>LoadMat.cs L199-213（扫码子流程 Step0）、L310-332（取料主流程 Step0）</td></tr>
+      <tr><td class="kv-key">现状</td><td>扫码 Step0 只判 ScanAxisStop() 与 headZ、R 停稳，就把该头 Z 下到扫码高度，不判 LeftCarryX / Y 是否停稳；取料 Step0 只判 AllCarryAxisStop()，不判扫码流程是否正在占用。两条流程在同一拍内顺序调用。</td></tr>
+      <tr><td class="kv-key">影响</td><td>典型窗口：外壳取完 → 扫码把 Z2 降到扫码高度 → Z2 停稳后取料流程立刻进 Step20 拍 G2 并发出 XY 移动，而扫码可能仍在 Step3 等结果（最长 3 × 0.5 秒）。此时 Z2 处于低位被 XY 带着平移，会刮扫码枪或镜头盘。</td></tr>
+      <tr><td class="kv-key">建议</td><td>扫码 Step0 改用 AllCarryAxisStop()；取料 Step0 增加「扫码流程空闲（g_AutoTipScanMainStep 为 Step0，或 AAllTipScanDone 已置位）」条件，把两条流程显式串起来。</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="section-3-5">（五）取料角度 OutTargetDeg 从未被赋值，R 轴恒去 0 度</h2>
+  <table>
+    <tbody>
+      <tr><td class="kv-key">位置</td><td>MainAlgo.cs L96（字段声明）；LoadMat.cs L732（日志）、L801（取料时读取）</td></tr>
+      <tr><td class="kv-key">现状</td><td>全项目搜索 OutTargetDeg 只有「声明 + 两处读取」，没有任何一处赋值。FindPickPos() 走的 GetTargetpos() 只计算 OutTaregtX / OutTaregtY，不计算角度；Step0_1（L801）却把该值直接用于 headR.MoveAbs(PickR)。</td></tr>
+      <tr><td class="kv-key">影响</td><td>G2 / G3 的 R3 / R4 轴与外壳电爪旋转每次都走到 0 度，取料时的角度补偿实际从未生效；而 Step6 的日志仍在打印「取料角度:R0.000」，现场看图会误以为已经做了角度对准。若下道工序依赖镜头朝向，将直接表现为装配角度不良。</td></tr>
+      <tr><td class="kv-key">建议</td><td>若 v1 确实不做角度补偿，至少在注释与日志里明确写「本版不补偿，恒为 0」，避免误判；若需要补偿，应在 GetTargetpos 里由视觉结果算出 OutTargetDeg 并回写，再在 Step0_1 使用。注意外壳电爪旋转单位为 0.1 度，与 R 轴的「度」不同，换算口径要分开处理。</td></tr>
+    </tbody>
+  </table>
+
+  <h1 id="section-4">四、一般问题（P2）</h1>
+  <p>以下问题不影响当前动作的正确性，但涉及健壮性、可维护性与状态口径一致性。其中 P2-7 与 P2-11 与前述 P0 / P1 有直接关联，建议同轮处理，其余可在下一轮整理时统一清理。</p>
+  <table>
+    <thead>
+      <tr><th>编号</th><th>位置</th><th>问题</th><th>建议</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>P2-7</td><td>L250 / L822、L838</td><td>扫码子流程 Step3 用 TrayPickTimer，与取料子流程 Step2 / Step3 共用同一个 TimeDelay 实例，两条并行流程会互相把对方延时提前判超时。</td><td>扫码改用自己的 TipScannerTimer，不借用 TrayPickTimer。</td></tr>
+      <tr><td>P2-8</td><td>L914-918</td><td>InspectDonwn 为空时只 break，没有失败出口，每拍报警一次且流程永久卡在 Step2。</td><td>报警后置明确失败状态退出，并加限次。</td></tr>
+      <tr><td>P2-9</td><td>L75 / L106 / L137</td><td>Step1 / Step5 / Step10 外层「if（该件有料）」都没有 else，该件不在手上时流程原地停住，AAllTipScanDone 也推不上去。</td><td>补 else 直接跳下一件，做防呆。</td></tr>
+      <tr><td>P2-10</td><td>L1294-1297</td><td>GetPickZ 三种料都已 return，尾部 BasePosList 分支为不可达代码，产生编译告警 CS0162。</td><td>删除或补 default 路径。</td></tr>
+      <tr><td>P2-11</td><td>L1051、L1420、L1395、L1076、L1301、L1313</td><td>六处 private 方法全项目零调用：ResetAllMatStatus、CheckTrayAllPicked、OnDownPhotoOK、MatHave、GetPickPosX、GetPickPosY。其中 ResetAllMatStatus 正是 P0-1 缺的那一环。</td><td>该接的接上（见 P0-1），确认无用的删除，避免后续误读。</td></tr>
+      <tr><td>P2-12</td><td>L1135</td><td>「int pocket = pocket = para.WrokingMatCount;」自赋值写法，能编译但明显是笔误。</td><td>改为「int pocket = para.WrokingMatCount;」。</td></tr>
+      <tr><td>P2-13</td><td>L1391 / L1137</td><td>OnMatPicked 对 G2 也写 Done，OnPickedStatue 却对 G2 跳过；同一穴位（G2 / G3 共用）被两处按不同口径写状态。</td><td>统一口径，只保留一处写 Done。</td></tr>
+      <tr><td>P2-14</td><td>L736 / L748</td><td>Logic_SubTrayPhoto 写状态用 trayPara.WrokingMatCount，判断却用传入的 PhotoIndex；当前调用点两者恒等，接口上不一致。</td><td>统一用 PhotoIndex。</td></tr>
+      <tr><td>P2-15</td><td>L1029 / L1469</td><td>抛料松料后延时硬编码 DelayS(2)；RejectDelay = 0.2 定义了却没人用。</td><td>改为读参数或统一用 RejectDelay。</td></tr>
+      <tr><td>P2-16</td><td>L316-329</td><td>取料 Step0 三个 if 顺序：三件全空时 Step10（外壳）先被赋值，随后被 Step20（镜头）覆盖，实际总是先取镜头再取外壳。</td><td>确认是否符合工艺意图；若不是，改成 else if。</td></tr>
+      <tr><td>P2-17</td><td>L1484</td><td>Logic_ResetSignal_SiloWork 只复位 g_AutoSiloWork，本模块 6 个子步骤变量未复位；实际影响小（各入口步都会显式置 Step0），但职责不统一。</td><td>一并复位，保持「复位即干净」。</td></tr>
+      <tr><td>P2-18</td><td>L764-767</td><td>注释写「由主流程 Step15 / Step30 / Step35 启动」，实际 Step15 / Step30 只是设子步后跳转到 Step16 / Step31 再调用。</td><td>修正注释，避免误导后续维护。</td></tr>
+    </tbody>
+  </table>
+
+  <h1 id="section-5">五、已确认修复与本轮更正</h1>
+  <p>审查过程中确认以下三处问题已在此前的改动中修复，本轮不再计入问题清单；同时更正上一轮报告中的六条误判，以免误导后续修复。</p>
+  <ol>
+    <li>孤立「/summary」已修：L1444 原文档注释已改为普通注释，XML 告警消失。</li>
+    <li>回零残留已修：Signal_Memory 的 HomeResetLogicalMemory() L227 已补 AAllTipScanDone = false，回零后不会再被「已扫完」标志拦住。</li>
+    <li>扫码流程入口已补：ResetAutoStep 置 None、SetAutoStartStep 置 Step0，扫码主流程入口正常，「扫码流程从未执行」的结论作废。</li>
+    <li>上一轮六条误报作废：Step20→Step21（L393）、Step30→Step31（L447）、Step54→Step55（L513）、Step15 设子步 Step0（L368）、Step10 判 AG3TipHaveMat（L137）、g_AutoTipScanMainStep 未初始化。经逐行核对，这几处代码本身正确。</li>
+  </ol>
+
+  <h1 id="section-6">六、静态检查结果</h1>
+  <p>由于本机缺少 DevComponents 与 Halcon 引用，无法实际编译验证，以下为静态检查结论，可作为修改前的基线参考。</p>
+  <ul>
+    <li>花括号、圆括号、方括号全部配平；switch 无重复 case；引用的枚举成员（Step21 / 31 / 35 / 51 至 55、ATipStaute、AutoStepTipPhoto.StepDone 等）全部存在。</li>
+    <li>文件为 UTF-8 带 BOM 且全 CRLF，符合项目既有约定。</li>
+    <li>Status生产盘 为固定长度数组，PhotoIndex 不会越界；PickPutPos 与 TrayPara 均为 class，子流程对 UpImageX、UpPhotoX 等字段的赋值能够保存住。</li>
+    <li>无编译错误；唯一编译告警为 L1294 至 L1297 的不可达代码（CS0162）。</li>
+  </ul>
+
+  <h1 id="section-7">七、修复优先级建议</h1>
+  <ol>
+    <li>P0-1 交接后复位三件状态：决定质量拦截是否有效，优先级最高。</li>
+    <li>P0-2 Step60 等 Z 回到等待高度：属撞机风险，与 P0-1 同轮处理。</li>
+    <li>P1-2 抛料位示教，并加「未示教禁止抛料」保护：上机前的硬性门槛。</li>
+    <li>P1-3 修正 ScanRotateDeg：决定扫码成功率，直接影响产线节拍与不良率判定。</li>
+    <li>P1-1、P1-4、P1-5 及 P2 系列：按现场实际表现排期；其中 P1-5 若依赖镜头朝向，需与工艺确认后再定是否本版实现角度补偿。</li>
+  </ol>
+  <p>全部改动完成后需重新生成 x64\Debug\BearingAssembly.exe，当前 exe 仍为旧 build，直接运行不会生效。建议每次改动后先以单拍手动模式验证「取料 → 扫码 → 下相机 → 交接」全链路日志，确认三件状态确实随拍次复位后，再切自动运行。</p>
+
+</section>
+
+</body>
+</html>

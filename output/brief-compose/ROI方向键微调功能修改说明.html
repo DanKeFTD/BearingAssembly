@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>ROI 方向键像素微调功能修改说明</title>
+<style>
+  body { margin: 0; }
+  .title { font-family: 黑体, SimHei; font-size: 20pt; color: #1a1a1a; margin: 0 0 6pt 0; }
+  .subtitle { font-family: 宋体, SimSun; font-size: 10.5pt; color: #555555; margin: 0 0 12pt 0; }
+  .h2 { font-family: 黑体, SimHei; font-size: 14pt; color: #1a1a1a; margin: 14pt 0 6pt 0; }
+  .h3 { font-family: 黑体, SimHei; font-size: 12pt; color: #1a1a1a; margin: 10pt 0 4pt 0; }
+  p { font-family: 宋体, SimSun; font-size: 12pt; color: #1a1a1a; line-height: 1.7; margin: 0 0 6pt 0; }
+  li { font-family: 宋体, SimSun; font-size: 12pt; color: #1a1a1a; line-height: 1.7; margin: 0 0 2pt 0; }
+  td, th { font-family: 宋体, SimSun; font-size: 10.5pt; color: #1a1a1a; line-height: 1.5; padding: 4pt 6pt; border: 0.75pt solid #999999; vertical-align: top; }
+  th { font-family: 黑体, SimHei; font-size: 10.5pt; background-color: #eef1f5; text-align: left; }
+  .code { font-family: Consolas, 宋体; font-size: 10pt; color: #7a2e0e; }
+  .note { font-family: 宋体, SimSun; font-size: 10.5pt; color: #444444; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<p class="title">ROI 方向键像素微调功能修改说明</p>
+<p class="subtitle">轴承组装机视觉系统 · HWindow_Tool 共享视觉控件层 · 2026-12-17</p>
+
+<table style="width:100%; border-collapse:collapse; margin-bottom:10pt;">
+  <tr>
+    <th style="width:18%;">修改日期</th><td style="width:32%;">2026-12-17</td>
+    <th style="width:18%;">涉及模块</th><td style="width:32%;">HWindow_Tool（共享视觉显示与 ROI 控件）</td>
+  </tr>
+  <tr>
+    <th>改动类型</th><td>新增功能（不改动原有拖动、绘制与计算逻辑）</td>
+    <th>验证状态</th><td>静态检查通过；本机无编译环境，待 VS 重新生成验证</td>
+  </tr>
+  <tr>
+    <th>生效范围</th><td colspan="3">所有使用 HWindow_Final 控件的相机页面，包括 Form_BallCam、Form_PosCam、Form_GlauCam、Form_DispenseCheckCam 等</td>
+  </tr>
+</table>
+
+<p class="h2">一、需求背景</p>
+<p>在相机参数页面绘制圆形、矩形等 ROI 模板区域后，需要把 ROI 拖到产品中心位置。原实现只能靠鼠标拖动 ROI 手柄完成定位，微调时鼠标很难精确拖到位，反复拖动效率低、精度差。本次修改希望做到：<strong>鼠标点击选中 ROI 后，用键盘方向键按图像像素进行前后左右微调</strong>，替代原有的纯拖动定位方式。</p>
+
+<p class="h2">二、方案概览</p>
+<p>各相机页面的 ROI 绘制、选中、拖动与计算，最终都落到共享控件 HWindow_Tool 中的 HWindow_Final / ViewWindow / ROIController / ROI 模型类上。因此本次没有在每个窗体里重复写按键代码，而是在共享控件层新增"选中 ROI 整体平移"能力，并让 HWindow_Final 拦截方向键调用它。一次改动，所有使用该控件的页面自动具备方向键微调功能，后续新页面也无需额外适配。</p>
+<p>整体设计分为四层，自下而上依次是：</p>
+<table style="width:100%; border-collapse:collapse; margin-bottom:8pt;">
+  <tr><th style="width:24%;">层次</th><th style="width:36%;">类 / 方法</th><th>职责</th></tr>
+  <tr><td>ROI 模型层</td><td class="code">ROI.translate(dRow, dCol) 及 5 个子类重写</td><td>只平移 ROI 自身坐标，保持形状、宽高、半径、角度不变</td></tr>
+  <tr><td>ROI 控制层</td><td class="code">ROIController.moveActiveROIByOffset(dRow, dCol)</td><td>对当前选中 ROI 执行平移，清理鼠标缓存，重绘并发出 ROI 变更通知</td></tr>
+  <tr><td>视图转发层</td><td class="code">ViewWindow.nudgeActiveROI(dRow, dCol)</td><td>把平移请求转发给 ROIController，向后兼容既有分层结构</td></tr>
+  <tr><td>界面控件层</td><td class="code">HWindow_Final.ProcessCmdKey</td><td>捕获方向键，确定步长与方向，调用视图层微调接口，并决定是否消费按键</td></tr>
+</table>
+
+<p class="h2">三、调用流程</p>
+<p>用户点击画面选中 ROI 后按下方向键，处理链路如下：</p>
+<ol>
+  <li>鼠标在图像区域按下时，<span class="code">mCtrl_HWindow_HMouseDown_GetKeyFocus</span> 把键盘焦点切到当前控件，保证随后的按键能被本控件接管。</li>
+  <li>按下方向键，触发 <span class="code">HWindow_Final.ProcessCmdKey</span>：先排除涂抹/擦除模式（<span class="code">drawModel</span> 为 true 时跳过），再按是否同时按下 Shift 决定步长，把方向键换算为行（Row）或列（Column）偏移量。</li>
+  <li>调用 <span class="code">viewWindow.nudgeActiveROI(dRow, dCol)</span>，再由 <span class="code">roiController.moveActiveROIByOffset(dRow, dCol)</span> 校验当前是否存在选中的 ROI。</li>
+  <li>存在选中 ROI 时，调用其 <span class="code">translate(dRow, dCol)</span> 整体平移坐标；同时清空 <span class="code">currX / currY</span> 鼠标位置缓存，重绘画面，并通知观察者 <span class="code">EVENT_UPDATE_ROI</span>。</li>
+  <li>平移成功返回 true，按键被消费；没有选中 ROI 时返回 false，按键交还系统默认处理。</li>
+</ol>
+
+<p class="h2">四、按键与行为约定</p>
+<table style="width:100%; border-collapse:collapse; margin-bottom:8pt;">
+  <tr><th style="width:26%;">操作</th><th style="width:20%;">步长</th><th>说明</th></tr>
+  <tr><td>← / →</td><td>1 个图像像素</td><td>向左 / 向右平移 Column，按住可连续移动</td></tr>
+  <tr><td>↑ / ↓</td><td>1 个图像像素</td><td>向上 / 向下平移 Row，按住可连续移动</td></tr>
+  <tr><td>Shift + 方向键</td><td>10 个图像像素</td><td>快速粗调，用于大距离靠近目标位置</td></tr>
+  <tr><td>未选中 ROI 按方向键</td><td>—</td><td>不触发平移，不消费按键，按系统默认处理</td></tr>
+  <tr><td>焦点在按钮 / 输入框时</td><td>—</td><td>不抢方向键，不影响 NumericUpDown 等控件上下调值</td></tr>
+  <tr><td>涂抹 / 擦除模式（DrawModel=true）</td><td>—</td><td>跳过处理，不干扰图像交互绘制</td></tr>
+</table>
+<p class="note">步长直接以图像像素为单位，与 HALCON 图像坐标一致；无论窗口是否缩放，按一次方向键对应的图像坐标固定为 1 像素。</p>
+
+<p class="h2">五、改动明细</p>
+<p>所有改动位置均按项目约定添加了 <span class="code">//===== 2026-12-17 修改：… =====</span> 标记，旧代码未删除，均在原处保留。</p>
+<table style="width:100%; border-collapse:collapse; margin-bottom:8pt;">
+  <tr><th style="width:30%;">文件</th><th style="width:28%;">改动内容</th><th>实现说明</th></tr>
+  <tr>
+    <td class="code">HWindow_Tool/Model/ROI.cs</td>
+    <td>新增虚方法 <span class="code">translate(double dRow, double dCol)</span></td>
+    <td>作为所有 ROI 类型的统一整体平移接口，默认空实现</td>
+  </tr>
+  <tr>
+    <td class="code">HWindow_Tool/Model/ROIRectangle1.cs</td>
+    <td>重写 <span class="code">translate</span></td>
+    <td>同时平移 row1、col1、row2、col2 以及中心 midR、midC</td>
+  </tr>
+  <tr>
+    <td class="code">HWindow_Tool/Model/ROIRectangle2.cs</td>
+    <td>重写 <span class="code">translate</span></td>
+    <td>平移中心 midR、midC 后调用 updateHandlePos() 重算四个角点手柄</td>
+  </tr>
+  <tr>
+    <td class="code">HWindow_Tool/Model/ROICircle.cs</td>
+    <td>重写 <span class="code">translate</span></td>
+    <td>同时平移圆心 midR、midC 与边界控制点 row1、col1，半径保持不变</td>
+  </tr>
+  <tr>
+    <td class="code">HWindow_Tool/Model/ROILine.cs</td>
+    <td>重写 <span class="code">translate</span></td>
+    <td>平移两端点与中心点，并调用 updateArrowHandle() 重新生成箭头手柄</td>
+  </tr>
+  <tr>
+    <td class="code">HWindow_Tool/Model/ROIText.cs</td>
+    <td>重写 <span class="code">translate</span></td>
+    <td>平移矩形坐标与中心点，文字内容不变</td>
+  </tr>
+  <tr>
+    <td class="code">HWindow_Tool/Model/ROIController.cs</td>
+    <td>新增 <span class="code">moveActiveROIByOffset(dRow, dCol)</span></td>
+    <td>校验 activeROIidx 对应的选中 ROI，执行 translate 后清空 currX/currY 缓存、repaint 重绘、发出 EVENT_UPDATE_ROI 通知；异常或无选中时返回 false</td>
+  </tr>
+  <tr>
+    <td class="code">HWindow_Tool/ViewWindow.cs</td>
+    <td>新增 <span class="code">nudgeActiveROI(dRow, dCol)</span></td>
+    <td>转发到 _roiController.moveActiveROIByOffset，保持窗体到控制器的既有分层</td>
+  </tr>
+  <tr>
+    <td class="code">HWindow_Tool/HWindow_Final.cs</td>
+    <td>构造中设置可选中与 TabStop；新增鼠标按下聚焦事件；重写 ProcessCmdKey</td>
+    <td>控件可获取键盘焦点；图像按下时切换焦点；方向键按 1 / Shift 10 像素换算偏移并调用 nudgeActiveROI，返回 true 时消费按键</td>
+  </tr>
+</table>
+
+<p class="h2">六、关键设计点说明</p>
+<p class="h3">1. 为什么在 ROI 子类单独实现 translate，而不是复用拖动逻辑</p>
+<p>ROI 的 <span class="code">moveByHandle</span> 是按某个手柄位置重算形状，用于拖动边框、顶点时改变大小；本次需求是整体平移，不改变大小、半径和角度，因此新增独立的 <span class="code">translate</span>，只做坐标加减，语义清晰且不影响原有拖动、编辑、计算代码。</p>
+<p class="h3">2. 为什么平移要清空 currX / currY 缓存</p>
+<p>ROIController 在鼠标移动拖动时用 currX / currY 记录上一次坐标并判断是否变化。键盘移动后，鼠标光标位置并没有变化，若不清空缓存，紧接着再用鼠标拖动时首帧可能被当作坐标未变而跳过。每次平移后清空这两个缓存，可以保证鼠标拖动和键盘微调平滑衔接。</p>
+<p class="h3">3. 为什么重写 ProcessCmdKey，且仅在选中 ROI 时消费按键</p>
+<p>ProcessCmdKey 在控件收到方向键时最先触发，适合拦截系统导航键。实现中只有 <span class="code">nudgeActiveROI</span> 真正移动了 ROI 才返回 true，未选中 ROI 或焦点不在本控件时不拦截，因此不会影响界面上按钮遍历、数值框上下调整等其他操作。</p>
+<p class="h3">4. 为什么平移后要重绘并通知观察者</p>
+<p>平移修改的是 ModelROIList 中真实的 ROI 对象，其坐标即为卡尺计算读取的数据。重绘保证界面显示与坐标同步，<span class="code">NotifyRCObserver(EVENT_UPDATE_ROI)</span> 让已订阅 ROI 变化的界面联动刷新，与原有拖动流程保持一致。</p>
+<p class="h3">5. 焦点获取的兼容处理</p>
+<p>鼠标按下时优先让 HWindow_Final 自身获得焦点；若平台或控件嵌套原因导致 Focus() 返回 false，则回退让内部 Halcon 子控件获得焦点，按键仍可冒泡到外层控件的 ProcessCmdKey 处理。</p>
+
+<p class="h2">七、使用方式</p>
+<ol>
+  <li>在相机页面正常完成画圆 / 画矩形，或框选已有 ROI。</li>
+  <li>用鼠标点击画面中的 ROI（中心手柄或边角手柄）使其成为当前选中状态。</li>
+  <li>直接按 ← / → / ↑ / ↓ 按 1 像素微调；需要快速靠近时按住 Shift 再按方向键，每次 10 像素；长按可连续移动。</li>
+</ol>
+
+<p class="h2">八、验证情况与注意事项</p>
+<ul>
+  <li>本机未安装 Visual Studio / MSBuild，且缺少 DevComponents、Halcon 等第三方引用，<strong>无法执行编译验证</strong>。已完成的静态检查包括：括号配平、事件处理器与方法的对应关系、控件与成员名引用、编码与换行格式。</li>
+  <li>改动文件统一为 UTF-8 带 BOM + CRLF。其中 ROIController.cs 原文件为 GBK 编码，改动时已一并转为 UTF-8 BOM，中文注释显示不受影响。</li>
+  <li>x64\Debug\BearingAssembly.exe 与 HWindow_Tool.dll 目前仍是旧构建，<strong>需要在 Visual Studio 中重新生成解决方案后功能才会生效</strong>。</li>
+  <li>重新生成后若方向键无反应，请先确认操作顺序：先点击画面中 ROI 的手柄使其被选中，再按方向键；若步长需要调整，修改 HWindow_Final.cs 中 ProcessCmdKey 里普通步长 1 与 Shift 步长 10 两处数值即可。</li>
+</ul>
+
+<p class="h2">九、后续可扩展方向</p>
+<ul>
+  <li>如需更细的定位精度，可在现有键位基础上增加组合键，例如 Alt + 方向键 0.5 像素，或支持在界面上配置步长。</li>
+  <li>可增加快捷键（如 Ctrl+Z）撤销上一步 ROI 平移，方便误操作后快速恢复。</li>
+  <li>如希望视觉上移动距离与图像缩放无关，可按当前窗口缩放倍数换算显示坐标后再换算为图像像素步长；当前按图像像素固定步长，更符合模板定位的像素级精度需求。</li>
+</ul>
+
+</body>
+</html>

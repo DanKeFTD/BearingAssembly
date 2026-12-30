@@ -1,0 +1,812 @@
+﻿using MotionCardDll.YK;
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+
+namespace AttachMachine
+{
+    /// <summary>
+    /// 针头清洗 —— 单个工位的参数 / 手动调试页（A3、A6、B6 三页共用这一份代码）。
+    ///
+    /// 版面全部在 Form_NeedleCleanPara.Designer.cs 的三个页签里（控件名带 _A3/_A6/_B6 后缀，
+    /// 与 Form_CommSetting 等参数页同一做法），打开窗体设计视图即可看到完整三页界面；本文件只放逻辑。
+    ///
+    /// 三个页签的差别只有“工位”，所以页面本身不认工位：
+    ///   构造时传入「宿主页签 + 名字后缀」，按“名字+后缀”把控件取过来；工位由 Form_NeedleCleanPara 构造时指定。
+    ///
+    /// 页面内容（左右四块）：
+    ///   1) 位置参数：针头清洗 X/Y/Z + 擦洗幅度Y + 换面角度R + 安全高度Z，
+    ///      每个值都有【移动】(轴走到该值) 和【取当前】(把轴当前位置填进来)；
+    ///   2) 工艺参数：往复次数、清洗间隔、各段等待时间、单步超时、是否带磁性开关、未示教保护；
+    ///   3) 手动一键运动：【一键清洗】直接调用已有的 Logic_NeedleClean 状态机（非阻塞，界面不卡），
+    ///      【中止】让流程走异常收尾（关出胶 + 退气缸 + 抬 Z），【复位状态】只清状态不改机械；
+    ///   4) 相关 IO：内嵌 Form_DoublyCylOpe（擦洗块气缸手动伸/缩）、
+    ///      内嵌 Form_AxisControlDefine（本工位 4 支轴的使能/Jog/绝对定位）。
+    ///
+    /// 为什么要 ManualMode：整机停止状态下 Logic.MachineStopFlag 可能为 true（清料残留），
+    /// 流程里那一处"整机停止 → 异常收尾"会把手动第一次就掐掉，所以手动时置 ManualMode = true。
+    /// </summary>
+    public class NeedleCleanPage
+    {
+        #region ================= 字段 =================
+
+        /// <summary>当前绑定的工位（未 Bind 时是 A3，只用于让本页有一份合法默认值）</summary>
+        private NeedleCleanStation _station = NeedleCleanStation.A3;
+
+        private NeedleCleanPara _para;                  // 工艺参数对象（单例，改完立即对流程生效）
+        private NeedleCleanStepObj _step;               // 步骤对象（单例，手动/自动共用一份）
+
+        // 手动运行状态
+        private bool _manualRunning = false;
+        private DateTime _manualStartTime = DateTime.MinValue;
+
+        // 内嵌的公共操作窗口
+        private Form_DoublyCylOpe _cylForm;
+        private Form_AxisControlDefine _axisForm;
+
+        // 宿主页签与本页控件名后缀（由 Form 传入，三个工位共用这份逻辑）
+        private readonly Control _root;
+        private readonly string _suf;
+
+        // 定时器自己建（窗体设计器里不再放 Timer 组件，否则三份会互相打架）
+        private Timer timer1 = null;
+
+        // ==== 以下控件由 LoadControls() 按“名字+后缀”从页签里取（不在本类创建）====
+        private System.Windows.Forms.Label lblTitle;
+        private System.Windows.Forms.Label lblHint;
+        private System.Windows.Forms.GroupBox grpPos;
+        private System.Windows.Forms.Label lblPosCleanX;
+        private DevComponents.Editors.DoubleInput numCleanX;
+        private System.Windows.Forms.Button btnMoveCleanX;
+        private System.Windows.Forms.Button btnTakeCleanX;
+        private System.Windows.Forms.Label lblPosCleanY;
+        private DevComponents.Editors.DoubleInput numCleanY;
+        private System.Windows.Forms.Button btnMoveCleanY;
+        private System.Windows.Forms.Button btnTakeCleanY;
+        private System.Windows.Forms.Label lblPosCleanZ;
+        private DevComponents.Editors.DoubleInput numCleanZ;
+        private System.Windows.Forms.Button btnMoveCleanZ;
+        private System.Windows.Forms.Button btnTakeCleanZ;
+        private System.Windows.Forms.Label lblPosWipeSpanY;
+        private DevComponents.Editors.DoubleInput numWipeSpanY;
+        private System.Windows.Forms.Button btnMoveWipeSpanY;
+        private System.Windows.Forms.Button btnTakeWipeSpanY;
+        private System.Windows.Forms.Label lblPosSwapR;
+        private DevComponents.Editors.DoubleInput numSwapR;
+        private System.Windows.Forms.Button btnMoveSwapR;
+        private System.Windows.Forms.Button btnTakeSwapR;
+        private System.Windows.Forms.Label lblPosSafeZ;
+        private DevComponents.Editors.DoubleInput numSafeZ;
+        private System.Windows.Forms.Button btnMoveSafeZ;
+        private System.Windows.Forms.Button btnTakeSafeZ;
+        private System.Windows.Forms.GroupBox grpCraft;
+        private System.Windows.Forms.Label lblWipeTimes;
+        private DevComponents.Editors.IntegerInput numWipeTimes;
+        private System.Windows.Forms.Label lblEveryN;
+        private DevComponents.Editors.IntegerInput numEveryN;
+        private System.Windows.Forms.Label lblEveryNTip;
+        private System.Windows.Forms.Label lblCylWait;
+        private DevComponents.Editors.DoubleInput numCylWait;
+        private System.Windows.Forms.Label lblInPosWait;
+        private DevComponents.Editors.DoubleInput numInPosWait;
+        private System.Windows.Forms.Label lblDropWait;
+        private DevComponents.Editors.DoubleInput numDropWait;
+        private System.Windows.Forms.Label lblStepTimeout;
+        private DevComponents.Editors.DoubleInput numStepTimeout;
+        private System.Windows.Forms.CheckBox chkCylSensor;
+        private System.Windows.Forms.CheckBox chkCheckTaught;
+        private System.Windows.Forms.Button btnSave;
+        private System.Windows.Forms.Button btnReload;
+        private System.Windows.Forms.Button btnRefresh;
+        private System.Windows.Forms.GroupBox grpRun;
+        private System.Windows.Forms.Button btnRun;
+        private System.Windows.Forms.Button btnAbort;
+        private System.Windows.Forms.Button btnReset;
+        private System.Windows.Forms.Label lblStepCap;
+        private System.Windows.Forms.Label lblStep;
+        private System.Windows.Forms.Label lblLoopCap;
+        private System.Windows.Forms.Label lblLoop;
+        private System.Windows.Forms.Label lblElapsedCap;
+        private System.Windows.Forms.Label lblElapsed;
+        private System.Windows.Forms.Label lblResultCap;
+        private System.Windows.Forms.Label lblResult;
+        private System.Windows.Forms.Label lblMsgCap;
+        private System.Windows.Forms.Label lblMsg;
+        private System.Windows.Forms.GroupBox grpStat;
+        private System.Windows.Forms.Label lblAxisXCap;
+        private System.Windows.Forms.Label lblPosX;
+        private System.Windows.Forms.Label lblAxisYCap;
+        private System.Windows.Forms.Label lblPosY;
+        private System.Windows.Forms.Label lblAxisZCap;
+        private System.Windows.Forms.Label lblPosZ;
+        private System.Windows.Forms.Label lblAxisRCap;
+        private System.Windows.Forms.Label lblPosR;
+        private System.Windows.Forms.Label lblCylMCap;
+        private System.Windows.Forms.Label lampCylM;
+        private System.Windows.Forms.Label lblCylOCap;
+        private System.Windows.Forms.Label lampCylO;
+        private System.Windows.Forms.Label lblOutGlueCap;
+        private System.Windows.Forms.Label lampOutGlue;
+        private System.Windows.Forms.Label lblOutGlueTip;
+        private System.Windows.Forms.Label lblStatNote;
+        private System.Windows.Forms.Panel pnlAxis;
+        private System.Windows.Forms.Label lblAxisPlaceholder;
+        private System.Windows.Forms.Panel pnlCyl;
+        private System.Windows.Forms.Label lblCylPlaceholder;
+        private System.Windows.Forms.Label lblAxisTip;
+        private System.Windows.Forms.Label lblNote;
+
+        #endregion
+
+        #region ================= 构造 / 绑定工位 =================
+
+        /// <summary>
+        /// 运行时用：接管某个页签里已经由窗体设计器摆好的控件，并绑定到指定工位。
+        /// 控件按“名字 + 后缀”在页签内查找（见 LoadControls），三个工位共用这一份逻辑。
+        /// </summary>
+        /// <param name="station">本页对应的工位</param>
+        /// <param name="root">宿主页签（窗体设计器创建的 TabPage）</param>
+        /// <param name="suffix">本页控件名后缀，如 "_A3"</param>
+        public NeedleCleanPage(NeedleCleanStation station, Control root, string suffix)
+        {
+            _root = root;
+            _suf = suffix == null ? string.Empty : suffix;
+
+            LoadControls();
+
+            timer1 = new Timer();
+            timer1.Interval = 100;
+            timer1.Tick += timer1_Tick;
+            timer1.Start();
+
+            Bind(station);
+        }
+
+        /// <summary>
+        /// 把本页绑定到某个工位：取该工位的参数/步骤对象、刷新标题与轴名、内嵌轴/气缸窗口、启动定时器。
+        /// 重复调用会先解绑旧的（同一页只服务一个工位，重复调用是防御性的）。
+        /// </summary>
+        public void Bind(NeedleCleanStation station)
+        {
+            _station = station;
+
+            try
+            {
+                _para = NeedlePara.CleanPara(station);
+                _step = NeedlePara.CleanStep(station);
+
+                lblTitle.Text = NeedlePara.StationTitle(StationId) + " —— 针头清洗";
+
+                // 轴名从轴对象上取（有的工位没有 R 轴）
+                lblAxisXCap.Text = AxisX != null ? AxisX.m_strName : "X 轴（无）";
+                lblAxisYCap.Text = AxisY != null ? AxisY.m_strName : "Y 轴（无）";
+                lblAxisZCap.Text = AxisZ != null ? AxisZ.m_strName : "Z 轴（无）";
+                lblAxisRCap.Text = AxisR != null ? AxisR.m_strName : "R 轴（无）";
+
+                // 没有对应轴的"移动/取当前"灰掉，避免点了报错
+                SetMoveButtonsEnabled(btnMoveCleanX, btnTakeCleanX, AxisX);
+                SetMoveButtonsEnabled(btnMoveCleanY, btnTakeCleanY, AxisY);
+                SetMoveButtonsEnabled(btnMoveCleanZ, btnTakeCleanZ, AxisZ);
+                SetMoveButtonsEnabled(btnMoveWipeSpanY, btnTakeWipeSpanY, AxisY);
+                SetMoveButtonsEnabled(btnMoveSwapR, btnTakeSwapR, AxisR);
+                SetMoveButtonsEnabled(btnMoveSafeZ, btnTakeSafeZ, AxisZ);
+
+                // 内嵌两个公共窗口
+                if (_para != null && _para.WipeCyl != null)
+                {
+                    _cylForm = new Form_DoublyCylOpe(_para.WipeCyl, _para.Name);
+                    EmbedForm(pnlCyl, _cylForm, lblCylPlaceholder);
+                }
+
+                YKAxis[] axes = BuildAxisArray();
+                if (axes.Length > 0)
+                {
+                    _axisForm = new Form_AxisControlDefine(axes);
+                    EmbedForm(pnlAxis, _axisForm, lblAxisPlaceholder);
+                }
+
+                ShowParaToUi();
+
+                if (!timer1.Enabled) timer1.Start();
+            }
+            catch (Exception ex)
+            {
+                Logger.GetInstance().Error("针头清洗页绑定工位失败", ex);
+                NeedleUiKit.ShowBuildError(_root, ex);
+            }
+        }
+
+        private int StationId
+        {
+            get { return (int)_station; }
+        }
+
+        #endregion
+
+        /// <summary>
+        /// 把本页需要的控件从宿主页签里取出来（名字 + 后缀）。
+        /// 不用 null 检查到处写——后面每个用法都已经判空。
+        /// </summary>
+        private void LoadControls()
+        {
+            lblTitle = C<System.Windows.Forms.Label>("lblTitle");
+            lblHint = C<System.Windows.Forms.Label>("lblHint");
+            grpPos = C<System.Windows.Forms.GroupBox>("grpPos");
+            lblPosCleanX = C<System.Windows.Forms.Label>("lblPosCleanX");
+            numCleanX = C<DevComponents.Editors.DoubleInput>("numCleanX");
+            btnMoveCleanX = C<System.Windows.Forms.Button>("btnMoveCleanX");
+            btnTakeCleanX = C<System.Windows.Forms.Button>("btnTakeCleanX");
+            lblPosCleanY = C<System.Windows.Forms.Label>("lblPosCleanY");
+            numCleanY = C<DevComponents.Editors.DoubleInput>("numCleanY");
+            btnMoveCleanY = C<System.Windows.Forms.Button>("btnMoveCleanY");
+            btnTakeCleanY = C<System.Windows.Forms.Button>("btnTakeCleanY");
+            lblPosCleanZ = C<System.Windows.Forms.Label>("lblPosCleanZ");
+            numCleanZ = C<DevComponents.Editors.DoubleInput>("numCleanZ");
+            btnMoveCleanZ = C<System.Windows.Forms.Button>("btnMoveCleanZ");
+            btnTakeCleanZ = C<System.Windows.Forms.Button>("btnTakeCleanZ");
+            lblPosWipeSpanY = C<System.Windows.Forms.Label>("lblPosWipeSpanY");
+            numWipeSpanY = C<DevComponents.Editors.DoubleInput>("numWipeSpanY");
+            btnMoveWipeSpanY = C<System.Windows.Forms.Button>("btnMoveWipeSpanY");
+            btnTakeWipeSpanY = C<System.Windows.Forms.Button>("btnTakeWipeSpanY");
+            lblPosSwapR = C<System.Windows.Forms.Label>("lblPosSwapR");
+            numSwapR = C<DevComponents.Editors.DoubleInput>("numSwapR");
+            btnMoveSwapR = C<System.Windows.Forms.Button>("btnMoveSwapR");
+            btnTakeSwapR = C<System.Windows.Forms.Button>("btnTakeSwapR");
+            lblPosSafeZ = C<System.Windows.Forms.Label>("lblPosSafeZ");
+            numSafeZ = C<DevComponents.Editors.DoubleInput>("numSafeZ");
+            btnMoveSafeZ = C<System.Windows.Forms.Button>("btnMoveSafeZ");
+            btnTakeSafeZ = C<System.Windows.Forms.Button>("btnTakeSafeZ");
+            grpCraft = C<System.Windows.Forms.GroupBox>("grpCraft");
+            lblWipeTimes = C<System.Windows.Forms.Label>("lblWipeTimes");
+            numWipeTimes = C<DevComponents.Editors.IntegerInput>("numWipeTimes");
+            lblEveryN = C<System.Windows.Forms.Label>("lblEveryN");
+            numEveryN = C<DevComponents.Editors.IntegerInput>("numEveryN");
+            lblEveryNTip = C<System.Windows.Forms.Label>("lblEveryNTip");
+            lblCylWait = C<System.Windows.Forms.Label>("lblCylWait");
+            numCylWait = C<DevComponents.Editors.DoubleInput>("numCylWait");
+            lblInPosWait = C<System.Windows.Forms.Label>("lblInPosWait");
+            numInPosWait = C<DevComponents.Editors.DoubleInput>("numInPosWait");
+            lblDropWait = C<System.Windows.Forms.Label>("lblDropWait");
+            numDropWait = C<DevComponents.Editors.DoubleInput>("numDropWait");
+            lblStepTimeout = C<System.Windows.Forms.Label>("lblStepTimeout");
+            numStepTimeout = C<DevComponents.Editors.DoubleInput>("numStepTimeout");
+            chkCylSensor = C<System.Windows.Forms.CheckBox>("chkCylSensor");
+            chkCheckTaught = C<System.Windows.Forms.CheckBox>("chkCheckTaught");
+            btnSave = C<System.Windows.Forms.Button>("btnSave");
+            btnReload = C<System.Windows.Forms.Button>("btnReload");
+            btnRefresh = C<System.Windows.Forms.Button>("btnRefresh");
+            grpRun = C<System.Windows.Forms.GroupBox>("grpRun");
+            btnRun = C<System.Windows.Forms.Button>("btnRun");
+            btnAbort = C<System.Windows.Forms.Button>("btnAbort");
+            btnReset = C<System.Windows.Forms.Button>("btnReset");
+            lblStepCap = C<System.Windows.Forms.Label>("lblStepCap");
+            lblStep = C<System.Windows.Forms.Label>("lblStep");
+            lblLoopCap = C<System.Windows.Forms.Label>("lblLoopCap");
+            lblLoop = C<System.Windows.Forms.Label>("lblLoop");
+            lblElapsedCap = C<System.Windows.Forms.Label>("lblElapsedCap");
+            lblElapsed = C<System.Windows.Forms.Label>("lblElapsed");
+            lblResultCap = C<System.Windows.Forms.Label>("lblResultCap");
+            lblResult = C<System.Windows.Forms.Label>("lblResult");
+            lblMsgCap = C<System.Windows.Forms.Label>("lblMsgCap");
+            lblMsg = C<System.Windows.Forms.Label>("lblMsg");
+            grpStat = C<System.Windows.Forms.GroupBox>("grpStat");
+            lblAxisXCap = C<System.Windows.Forms.Label>("lblAxisXCap");
+            lblPosX = C<System.Windows.Forms.Label>("lblPosX");
+            lblAxisYCap = C<System.Windows.Forms.Label>("lblAxisYCap");
+            lblPosY = C<System.Windows.Forms.Label>("lblPosY");
+            lblAxisZCap = C<System.Windows.Forms.Label>("lblAxisZCap");
+            lblPosZ = C<System.Windows.Forms.Label>("lblPosZ");
+            lblAxisRCap = C<System.Windows.Forms.Label>("lblAxisRCap");
+            lblPosR = C<System.Windows.Forms.Label>("lblPosR");
+            lblCylMCap = C<System.Windows.Forms.Label>("lblCylMCap");
+            lampCylM = C<System.Windows.Forms.Label>("lampCylM");
+            lblCylOCap = C<System.Windows.Forms.Label>("lblCylOCap");
+            lampCylO = C<System.Windows.Forms.Label>("lampCylO");
+            lblOutGlueCap = C<System.Windows.Forms.Label>("lblOutGlueCap");
+            lampOutGlue = C<System.Windows.Forms.Label>("lampOutGlue");
+            lblOutGlueTip = C<System.Windows.Forms.Label>("lblOutGlueTip");
+            lblStatNote = C<System.Windows.Forms.Label>("lblStatNote");
+            pnlAxis = C<System.Windows.Forms.Panel>("pnlAxis");
+            lblAxisPlaceholder = C<System.Windows.Forms.Label>("lblAxisPlaceholder");
+            pnlCyl = C<System.Windows.Forms.Panel>("pnlCyl");
+            lblCylPlaceholder = C<System.Windows.Forms.Label>("lblCylPlaceholder");
+            lblAxisTip = C<System.Windows.Forms.Label>("lblAxisTip");
+            lblNote = C<System.Windows.Forms.Label>("lblNote");
+        }
+
+        /// <summary>在页签内按名字查控件（含子容器）；找不到返回 null</summary>
+        private T C<T>(string name) where T : class
+        {
+            if (_root == null) return null;
+            Control[] a = _root.Controls.Find(name + _suf, true);
+            return a.Length > 0 ? a[0] as T : null;
+        }
+
+        #region ================= 版面相关小工具 =================
+
+        /// <summary>
+        /// 把公共子窗体嵌进宿主 Panel：先清掉设计器里的占位文字，再按子窗体自身尺寸居中。
+        /// 不 Dock —— 这两个公共窗口都是固定版面（轴 270×437、气缸 221×120），
+        /// 拉伸反而会把里面的按钮拽变形。
+        /// </summary>
+        private void EmbedForm(Control host, Form child, Control placeholder)
+        {
+            try
+            {
+                if (placeholder != null && host.Controls.Contains(placeholder))
+                {
+                    host.Controls.Remove(placeholder);
+                    placeholder.Dispose();
+                }
+
+                child.TopLevel = false;
+                child.FormBorderStyle = FormBorderStyle.None;
+                child.Parent = _root;
+                host.Controls.Add(child);
+                child.Location = new Point(
+                    Math.Max(0, (host.Width - child.Width) / 2),
+                    Math.Max(0, (host.Height - child.Height) / 2));
+                child.Show();
+            }
+            catch (Exception ex)
+            {
+                Logger.GetInstance().Error("针头清洗页嵌入子窗口失败", ex);
+            }
+        }
+
+        private static void SetMoveButtonsEnabled(Button btnMove, Button btnTake, YKAxis axis)
+        {
+            bool on = axis != null;
+            if (btnMove != null) btnMove.Enabled = on;
+            if (btnTake != null) btnTake.Enabled = on;
+        }
+
+        private YKAxis[] BuildAxisArray()
+        {
+            System.Collections.Generic.List<YKAxis> list = new System.Collections.Generic.List<YKAxis>();
+            if (AxisX != null) list.Add(AxisX);
+            if (AxisY != null) list.Add(AxisY);
+            if (AxisZ != null) list.Add(AxisZ);
+            if (AxisR != null) list.Add(AxisR);
+            return list.ToArray();
+        }
+
+        private YKAxis AxisX { get { return _para == null ? null : _para.AxisX; } }
+        private YKAxis AxisY { get { return _para == null ? null : _para.AxisY; } }
+        private YKAxis AxisZ { get { return _para == null ? null : _para.AxisZ; } }
+        private YKAxis AxisR { get { return _para == null ? null : _para.AxisR; } }
+
+        /// <summary>按钮 Tag → 数值框（按钮在设计器里已经把 Tag 设成 "CleanX" 这样的键）</summary>
+        private DevComponents.Editors.DoubleInput GetPosInput(string key)
+        {
+            switch (key)
+            {
+                case "CleanX": return numCleanX;
+                case "CleanY": return numCleanY;
+                case "CleanZ": return numCleanZ;
+                case "WipeSpanY": return numWipeSpanY;
+                case "SwapR": return numSwapR;
+                case "SafeZ": return numSafeZ;
+            }
+            return null;
+        }
+
+        /// <summary>按钮 Tag → 该坐标对应的轴</summary>
+        private YKAxis GetPosAxis(string key)
+        {
+            switch (key)
+            {
+                case "CleanX": return AxisX;
+                case "CleanY": return AxisY;
+                case "CleanZ": return AxisZ;
+                case "WipeSpanY": return AxisY;
+                case "SwapR": return AxisR;
+                case "SafeZ": return AxisZ;
+            }
+            return null;
+        }
+
+        /// <summary>按钮 Tag → 中文名（提示与修改记录用）</summary>
+        private static string GetPosName(string key)
+        {
+            switch (key)
+            {
+                case "CleanX": return "清洗X";
+                case "CleanY": return "清洗Y";
+                case "CleanZ": return "清洗Z";
+                case "WipeSpanY": return "擦洗幅度Y";
+                case "SwapR": return "换面角度R";
+                case "SafeZ": return "安全高度Z";
+            }
+            return key;
+        }
+
+        #endregion
+
+        #region ================= 参数 ↔ 界面 =================
+
+        /// <summary>
+        /// 工位的等待 Z（安全高度）。这是"A3Glue.WaitZ / A6Grease.WaitZ / B6Grease.WaitZ"，
+        /// 属于工位位置参数（还要被别的流程用），所以改的时候必须同时改工位参数，
+        /// 否则保存后只有 NeedleCleanPara.SafeZ 变了、写进 ini 的还是老值。
+        /// </summary>
+        private double StationWaitZ
+        {
+            get
+            {
+                switch (StationId)
+                {
+                    case 3: return AStaionPos.A3Glue.WaitZ;
+                    case 6: return AStaionPos.A6Grease.WaitZ;
+                    case 16: return BStaionPos.B6Grease.WaitZ;
+                }
+                return 0;
+            }
+            set
+            {
+                switch (StationId)
+                {
+                    case 3: AStaionPos.A3Glue.WaitZ = value; break;
+                    case 6: AStaionPos.A6Grease.WaitZ = value; break;
+                    case 16: BStaionPos.B6Grease.WaitZ = value; break;
+                }
+            }
+        }
+
+        /// <summary>把工艺参数 + 位置参数显示到界面</summary>
+        public void ShowParaToUi()
+        {
+            if (_para == null) return;
+            try
+            {
+                _para.RefreshPos();     // 位置参数以工位示教值为准（单一数据源）
+
+                numCleanX.Value = _para.CleanX;
+                numCleanY.Value = _para.CleanY;
+                numCleanZ.Value = _para.CleanZ;
+                numWipeSpanY.Value = _para.WipeSpanY;
+                numSwapR.Value = _para.SwapAngleR;
+                numSafeZ.Value = _para.SafeZ;
+
+                numWipeTimes.Value = _para.WipeTimes;
+                numEveryN.Value = _para.CleanEveryN;
+                numCylWait.Value = _para.CylWaitS;
+                numInPosWait.Value = _para.InPosWaitS;
+                numDropWait.Value = _para.DropWaitS;
+                numStepTimeout.Value = _para.StepTimeoutS;
+                chkCylSensor.Checked = _para.UseCylSensor;
+                chkCheckTaught.Checked = _para.CheckPosTaught;
+            }
+            catch (Exception ex)
+            {
+                Logger.GetInstance().Error("针头清洗参数显示失败", ex);
+            }
+        }
+
+        /// <summary>把界面上的值写回参数对象（不写文件）</summary>
+        public void GetParaFromUi()
+        {
+            if (_para == null) return;
+
+            RecordChange("针头清洗—清洗X", _para.CleanX, (double)numCleanX.Value, v => _para.CleanX = v);
+            RecordChange("针头清洗—清洗Y", _para.CleanY, (double)numCleanY.Value, v => _para.CleanY = v);
+            RecordChange("针头清洗—清洗Z", _para.CleanZ, (double)numCleanZ.Value, v => _para.CleanZ = v);
+            RecordChange("针头清洗—擦洗幅度Y", _para.WipeSpanY, (double)numWipeSpanY.Value, v => _para.WipeSpanY = v);
+            RecordChange("针头清洗—换面角度R", _para.SwapAngleR, (double)numSwapR.Value, v => _para.SwapAngleR = v);
+            RecordChange("针头清洗—安全高度Z", _para.SafeZ, (double)numSafeZ.Value,
+                v => { _para.SafeZ = v; StationWaitZ = v; });      // 同步改工位 WaitingZ，保存才会落进 ini
+
+            RecordChange("针头清洗—往复次数", _para.WipeTimes, (double)numWipeTimes.Value, v => _para.WipeTimes = (int)v);
+            RecordChange("针头清洗—清洗间隔N", _para.CleanEveryN, (double)numEveryN.Value, v => _para.CleanEveryN = (int)v);
+            RecordChange("针头清洗—气缸等待", _para.CylWaitS, (double)numCylWait.Value, v => _para.CylWaitS = v);
+            RecordChange("针头清洗—到位等待", _para.InPosWaitS, (double)numInPosWait.Value, v => _para.InPosWaitS = v);
+            RecordChange("针头清洗—滴落等待", _para.DropWaitS, (double)numDropWait.Value, v => _para.DropWaitS = v);
+            RecordChange("针头清洗—单步超时", _para.StepTimeoutS, (double)numStepTimeout.Value, v => _para.StepTimeoutS = v);
+
+            if (_para.UseCylSensor != chkCylSensor.Checked)
+            {
+                Form_Main.Instance().AddModifyRecord("针头清洗—气缸磁性开关", _para.UseCylSensor, chkCylSensor.Checked);
+                _para.UseCylSensor = chkCylSensor.Checked;
+            }
+            if (_para.CheckPosTaught != chkCheckTaught.Checked)
+            {
+                Form_Main.Instance().AddModifyRecord("针头清洗—未示教保护", _para.CheckPosTaught, chkCheckTaught.Checked);
+                _para.CheckPosTaught = chkCheckTaught.Checked;
+            }
+        }
+
+        /// <summary>只记录真正变化的参数（改哪个记哪个，不刷一屏无用记录）</summary>
+        private void RecordChange(string name, double oldVal, double newVal, Action<double> setter)
+        {
+            if (Math.Abs(oldVal - newVal) < 0.0000001) return;
+            try
+            {
+                Form_Main.Instance().AddModifyRecord(name, oldVal.ToString("0.000"), newVal.ToString("0.000"));
+            }
+            catch
+            {
+                // 记录失败不影响参数保存
+            }
+            if (setter != null) setter(newVal);
+        }
+
+        #endregion
+
+        #region ================= 按钮：保存 / 重载 / 轴操作 =================
+
+        public void btn_Save_Click(object sender, EventArgs e)
+        {
+            if (_para == null) return;
+
+            GetParaFromUi();
+
+            // 位置参数（Clean X/Y/Z、安全Z）→ StationPara.ini
+            bool posOk = NeedlePara.WriteStationPos(StationId);
+            // 工艺参数 → NeedlePara.ini
+            bool craftOk = NeedlePara.SaveClean(_station);
+
+            if (posOk && craftOk)
+            {
+                Logger.GetInstance().Info($"{_para.Name} 参数已保存");
+                C_MessageBoxTimeOut.Show("参数保存成功", "提示", 700);
+            }
+            else
+            {
+                Form_Main.Instance().ShowMessage($"参数保存失败：位置={posOk}，工艺={craftOk}");
+            }
+        }
+
+        public void btn_Reload_Click(object sender, EventArgs e)
+        {
+            if (_para == null) return;
+
+            NeedlePara.ReadStationPos(StationId);
+            NeedlePara.LoadClean(_station);
+            ShowParaToUi();
+            C_MessageBoxTimeOut.Show("已从文件重新加载", "提示", 700);
+        }
+
+        public void btn_Refresh_Click(object sender, EventArgs e)
+        {
+            ShowParaToUi();
+        }
+
+        /// <summary>【移动】：轴走到输入框里的位置（六个坐标共用，靠按钮 Tag 区分）</summary>
+        public void btn_Move_Click(object sender, EventArgs e)
+        {
+            string key = (sender as Control) == null ? null : (sender as Control).Tag as string;
+            MoveAxisTo(GetPosAxis(key), GetPosInput(key), GetPosName(key));
+        }
+
+        /// <summary>【取当前】：把轴当前位置填进输入框（六个坐标共用）</summary>
+        public void btn_Take_Click(object sender, EventArgs e)
+        {
+            string key = (sender as Control) == null ? null : (sender as Control).Tag as string;
+            TakeCurrentPos(GetPosAxis(key), GetPosInput(key), GetPosName(key));
+        }
+
+        private void MoveAxisTo(YKAxis axis, DevComponents.Editors.DoubleInput num, string desc)
+        {
+            if (axis == null || num == null)
+            {
+                Form_Main.Instance().ShowMessage($"{desc} 没有关联轴，无法移动");
+                return;
+            }
+            if (!CheckManualReady()) return;
+
+            double tar = (double)num.Value;
+            if (MessageBox.Show(_root, $"确定把【{axis.m_strName}】移动到 {tar:F3} 吗？", "确认",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            {
+                return;
+            }
+            axis.MoveAbsPosBaseManual(tar);
+        }
+
+        private void TakeCurrentPos(YKAxis axis, DevComponents.Editors.DoubleInput num, string desc)
+        {
+            if (axis == null || num == null) return;
+
+            double now = axis.m_NowPosMm;
+            if (MessageBox.Show(_root, $"把【{desc}】更新为当前轴位置 {now:F3} 吗？", "位置更新",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            {
+                return;
+            }
+            num.Value = now;
+        }
+
+        /// <summary>手动操作前置条件：卡已连、不在自动运行、流程没在跑</summary>
+        private bool CheckManualReady()
+        {
+            if (MainData.MotionCard0 == null || !MainData.MotionCard0.m_bInitOK)
+            {
+                Form_Main.Instance().ShowMessage("运动控制卡未连接！");
+                return false;
+            }
+            if (Logic.MachineRunStep == Logic.MachineStatus.AutoRun && !Logic.MachinePauseFlag)
+            {
+                Form_Main.Instance().ShowMessage("设备正在自动运行，禁止手动操作！");
+                return false;
+            }
+            if (_step != null && _step.Busy)
+            {
+                Form_Main.Instance().ShowMessage("清洗流程正在执行，请先【中止】再操作！");
+                return false;
+            }
+            return true;
+        }
+
+        #endregion
+
+        #region ================= 一键清洗 / 中止 / 复位 =================
+
+        public void btn_Run_Click(object sender, EventArgs e)
+        {
+            if (_para == null || _step == null) return;
+            if (!CheckManualReady()) return;
+
+            // 用界面上的最新值（避免"改了没保存就跑"用旧值）
+            GetParaFromUi();
+            _para.RefreshPos();
+
+            if (_para.CheckPosTaught && _para.CleanX == 0 && _para.CleanY == 0 && _para.CleanZ == 0)
+            {
+                Form_Main.Instance().ShowMessage("清洗位 X/Y/Z 全为 0（未示教），流程不会执行。请先示教并保存。");
+                return;
+            }
+
+            if (MessageBox.Show(_root,
+                    $"即将执行【{_para.Name}】：\r\n" +
+                    $"X={_para.CleanX:F3}  Y={_para.CleanY:F3}  Z={_para.CleanZ:F3}\r\n" +
+                    $"往复 {_para.WipeTimes} 次，幅度 ±{_para.WipeSpanY:F3}\r\n\r\n" +
+                    "请确认擦洗块已装好、针头周围无障碍物，然后点【是】开始。",
+                    "一键清洗确认", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+            {
+                return;
+            }
+
+            _step.ManualMode = true;
+            _step.Reset();
+            _step.ManualMode = true;
+            _step.Start();
+
+            _manualRunning = true;
+            _manualStartTime = DateTime.Now;
+
+            btnRun.Enabled = false;
+            btnAbort.Enabled = true;
+            lblMsg.Text = "已启动，等待轴停稳…";
+            Logger.GetInstance().Info($"{_para.Name} 手动一键清洗启动");
+        }
+
+        public void btn_Abort_Click(object sender, EventArgs e)
+        {
+            if (_step == null || !_step.Busy) return;
+
+            if (MessageBox.Show(_root, "中止后擦洗块气缸会缩回、Z 会抬到安全高度，继续吗？", "中止确认",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+            {
+                return;
+            }
+
+            _step.Enter(NeedleCleanStep.Step50);       // 走异常收尾，不是硬停
+            lblMsg.Text = "已请求中止，正在收尾（关出胶 / 退气缸 / 抬 Z）…";
+            Logger.GetInstance().Warning($"{_para.Name} 手动清洗被中止");
+        }
+
+        public void btn_Reset_Click(object sender, EventArgs e)
+        {
+            if (_step == null) return;
+            if (_step.Busy)
+            {
+                Form_Main.Instance().ShowMessage("流程还在运行中，请先【中止】收尾，再复位状态！");
+                return;
+            }
+            _step.Reset();
+            _manualRunning = false;
+            btnRun.Enabled = true;
+            btnAbort.Enabled = false;
+            lblStep.Text = "空闲";
+            lblMsg.Text = "状态已复位";
+        }
+
+        #endregion
+
+        #region ================= 定时器：推进流程 + 刷新状态 =================
+
+        private void timer1_Tick(object sender, EventArgs e)
+        {
+            try
+            {
+                TickManualFlow();
+                RefreshStatus();
+            }
+            catch (Exception ex)
+            {
+                Logger.GetInstance().Error("针头清洗页定时刷新异常", ex);
+            }
+        }
+
+        /// <summary>手动流程推进：只有在本页启动过、且步骤对象不空闲时才调流程</summary>
+        private void TickManualFlow()
+        {
+            if (!_manualRunning || _step == null || _para == null) return;
+
+            // 保护：万一有人切到自动运行，立即中止，避免手动流程和自动流程抢轴
+            if (Logic.MachineRunStep == Logic.MachineStatus.AutoRun && !Logic.MachinePauseFlag)
+            {
+                _step.Enter(NeedleCleanStep.Step50);
+                lblMsg.Text = "检测到自动运行，已强制中止手动清洗！";
+                Logger.GetInstance().Error($"{_para.Name} 手动清洗因整机转自动运行被中止");
+            }
+
+            NeedleCleanResult r = MainProcess.Logic_NeedleClean(_step, _para);
+
+            if (r == NeedleCleanResult.Running || r == NeedleCleanResult.Wait)
+            {
+                return;
+            }
+
+            // 结束（DoneOK / DoneNG / Skip）
+            _manualRunning = false;
+            btnRun.Enabled = true;
+            btnAbort.Enabled = false;
+
+            if (r == NeedleCleanResult.DoneOK)
+            {
+                lblResult.Text = "OK";
+                lblResult.ForeColor = Color.Green;
+                lblMsg.Text = $"清洗完成，往复 {_step.WipeLoop} 次";
+                Logger.GetInstance().Info($"{_para.Name} 手动一键清洗完成");
+            }
+            else
+            {
+                lblResult.Text = "NG";
+                lblResult.ForeColor = Color.Red;
+                lblMsg.Text = string.IsNullOrEmpty(_step.ErrorMsg) ? $"结束：{r}" : _step.ErrorMsg;
+                Logger.GetInstance().Error($"{_para.Name} 手动一键清洗失败：{r} {_step.ErrorMsg}");
+            }
+
+            _step.ManualMode = false;
+        }
+
+        private void RefreshStatus()
+        {
+            if (_para == null || _step == null) return;
+
+            // 步骤 / 计数 / 耗时
+            lblStep.Text = _step.Busy
+                ? $"{(int)_step.Step}  {_step.Step}"
+                : "空闲";
+            lblLoop.Text = $"{_step.WipeLoop} / {_para.WipeTimes}";
+            lblElapsed.Text = _manualRunning
+                ? (DateTime.Now - _manualStartTime).TotalSeconds.ToString("0.0") + " s"
+                : "0.0 s";
+
+            if (_para.AxisX != null) lblPosX.Text = _para.AxisX.m_NowPosMm.ToString("0.000");
+            if (_para.AxisY != null) lblPosY.Text = _para.AxisY.m_NowPosMm.ToString("0.000");
+            if (_para.AxisZ != null) lblPosZ.Text = _para.AxisZ.m_NowPosMm.ToString("0.000");
+            if (_para.AxisR != null) lblPosR.Text = _para.AxisR.m_NowPosMm.ToString("0.000");
+
+            // 气缸 / 出胶状态
+            if (_para.WipeCyl != null)
+            {
+                NeedleUiKit.SetLamp(lampCylM, _para.WipeCyl.InputM != null && _para.WipeCyl.InputM.Value);
+                NeedleUiKit.SetLamp(lampCylO, _para.WipeCyl.InputO != null && _para.WipeCyl.InputO.Value);
+            }
+            if (_para.OutDispenseStart != null)
+            {
+                NeedleUiKit.SetLamp(lampOutGlue, _para.OutDispenseStart.Value);
+            }
+
+            // 气缸窗状态刷新（它自己是公共窗口，需要外部驱动）
+            if (_cylForm != null && MainData.MotionCard0 != null && MainData.MotionCard0.m_bInitOK)
+            {
+                _cylForm.ShowStatue();
+            }
+        }
+
+        #endregion
+    }
+}

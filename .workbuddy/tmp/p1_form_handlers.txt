@@ -1,0 +1,114 @@
+        //===== 2026-12-20 修改：P1-6 掩膜按钮改为常驻编辑模式开关（再点当前工具=完成退出，点另一个=切换涂抹/擦除）；新增撤销/清空/尺寸实时生效/状态同步（旧 P0 阻塞式处理器逐行注释保留在下面）=====
+        private void btn_MaskAdd_Click(object sender, EventArgs e)
+        {
+            OnMaskToolButtonClick(false);
+        }
+
+        private void btn_MaskDec_Click(object sender, EventArgs e)
+        {
+            OnMaskToolButtonClick(true);
+        }
+
+        private void btn_MaskUndo_Click(object sender, EventArgs e)
+        {
+            hWindow_Final1.PaintUndo();
+        }
+
+        private void btn_MaskClear_Click(object sender, EventArgs e)
+        {
+            hWindow_Final1.PaintClear();
+        }
+
+        private void db_MaskSize_ValueChanged(object sender, EventArgs e)
+        {
+            //===== 2026-12-20 修改：P1-3 笔刷尺寸框改动实时生效（旧版只在点按钮时读一次）=====
+            try
+            {
+                int d = (int)Math.Round(this.db_MaskSize.Value);
+                if (d < 1) d = 1;
+                hWindow_Final1.SetBrushDiameter(d);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private void OnPaintStateChanged()
+        {
+            //===== 2026-12-20 修改：P1-6 编辑状态统一同步按钮（旧版两个按钮 Checked 都是 true 常亮，看不出当前工具）=====
+            try
+            {
+                bool editing = hWindow_Final1.InPaintEditMode;
+                btn_MaskAdd.Checked = editing && !hWindow_Final1.PaintEraseMode;
+                btn_MaskDec.Checked = editing && hWindow_Final1.PaintEraseMode;
+                btn_MaskUndo.Enabled = editing && hWindow_Final1.PaintCanUndo;
+                btn_MaskClear.Enabled = editing;
+                //编辑中屏蔽同面板其它参数控件，避免边涂边改阈值/极性/ROI 导致状态错乱
+                SetMaskPanelOtherControlsEnabled(!editing);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private void SetMaskPanelOtherControlsEnabled(bool enabled)
+        {
+            try
+            {
+                foreach (Control c in this.groupPanel1.Controls)
+                {
+                    if (c == btn_MaskAdd || c == btn_MaskDec || c == btn_MaskUndo || c == btn_MaskClear
+                        || c == db_MaskSize || c == lab8)
+                        continue;
+                    c.Enabled = enabled;
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private void OnBrushDiameterChanged(int d)
+        {
+            //===== 2026-12-20 修改：P1-5 键盘 [ ] 调笔刷大小时同步尺寸框显示（SetBrushDiameter 同值直接返回，不会循环触发）=====
+            try
+            {
+                if (d >= 1 && d <= 500 && (int)Math.Round(this.db_MaskSize.Value) != d)
+                    this.db_MaskSize.Value = d;
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private void OnMaskToolButtonClick(bool erase)
+        {
+            try
+            {
+                if (hWindow_Final1.InPaintEditMode)
+                {
+                    //再点当前工具=完成并退出；点另一个工具=切换画笔/橡皮（不退出）
+                    if (erase == hWindow_Final1.PaintEraseMode)
+                    {
+                        hWindow_Final1.EndPaintEdit(true);
+                        return;
+                    }
+                }
+                else if (ho_BeforeImg == null)
+                {
+                    Form_Main.Instance().ShowMessage("图像未加载！");
+                    return;
+                }
+                int MaskSize = (int)Math.Round(this.db_MaskSize.Value);
+                if (MaskSize < 1) MaskSize = 1;
+                hWindow_Final1.SetBrushDiameter(MaskSize);
+                if (!hWindow_Final1.BeginPaintEdit(erase))
+                {
+                    Form_Main.Instance().ShowMessage("掩膜编辑启动失败：" + hWindow_Final1.LastPaintError);
+                }
+            }
+            catch (Exception ex)
+            {
+                Form_Main.Instance().ShowMessage("掩膜操作失败：" + ex.Message);
+            }
+        }

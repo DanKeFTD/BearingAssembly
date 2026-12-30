@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>点胶示教窗体 · 新样式预览</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f5f7fa; font-family: "Microsoft YaHei", "微软雅黑", sans-serif; padding: 18px; }
+  .cap { font-size: 13px; color: #4a5a6a; margin: 0 0 10px 4px; }
+  .tabs { display: flex; gap: 0; margin-bottom: 0; }
+  .tab { width: 124px; height: 34px; display: flex; align-items: center; justify-content: center;
+         font-size: 13px; color: #4a5a6a; background: #e4ebf4; border-right: 1px solid #cbd6e2; position: relative; cursor: pointer; user-select: none; }
+  .tab.active { background: #fff; color: #2f6fb0; font-weight: 700; border-right: none; }
+  .tab.active::before { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 3px; background: #2f6fb0; }
+  /* 悬停高亮：未选中页签悬停变浅蓝底 #D6E6F7 + 底部 3px 蓝条 + 深蓝字（与窗体 tabControl1_MouseMove 同步） */
+  .tab:not(.active):hover { background: #d6e6f7; color: #1f4e82; border-right-color: #b7d0ea; box-shadow: inset 1px 1px 0 #b7d0ea; }
+  .tab:not(.active):hover::after { content: ""; position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: #6e9cd0; }
+  .page { background: #f5f7fa; border-top: 1px solid #d9e1ea; padding: 6px; }
+  .gridwrap { background: #fff; border: 1px solid #999; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; color: #25303b; }
+  th { background: #2f6fb0; color: #fff; font-weight: 700; height: 32px; border: none; text-align: center; font-size: 12px; }
+  td { height: 28px; padding: 0 4px; border-bottom: 1px solid #dce2ea; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  tr:nth-child(even) td { background: #f6f9fc; }
+  tr.sel td { background: #d6e6f7; color: #000; }
+  td.c { text-align: center; }
+  td.r { text-align: right; }
+</style>
+</head>
+<body>
+  <p class="cap">改后效果预览（按 Designer 实际尺寸 854×565 区域模拟，颜色取自窗体代码里的常量）——鼠标移到「针头示教 / 手动测试」页签上可看悬停高亮</p>
+  <div class="tabs">
+    <div class="tab active">轨迹示教</div>
+    <div class="tab">针头示教</div>
+    <div class="tab">手动测试</div>
+  </div>
+  <div class="page">
+    <div class="gridwrap">
+      <table>
+        <colgroup>
+          <col style="width:5%"><col style="width:7.75%"><col style="width:7.75%"><col style="width:8.75%">
+          <col style="width:7.75%"><col style="width:7.75%"><col style="width:8.75%"><col style="width:7.75%">
+          <col style="width:7.75%"><col style="width:7.75%"><col style="width:7.75%"><col style="width:7.75%"><col style="width:7.75%">
+        </colgroup>
+        <thead>
+          <tr><th>线号</th><th>起点X</th><th>起点Y</th><th>起点动作</th><th>终点X</th><th>终点Y</th><th>终点动作</th>
+              <th>点胶速度</th><th>点胶高度</th><th>过渡速度</th><th>过渡高度</th><th>开胶距离</th><th>关胶距离</th></tr>
+        </thead>
+        <tbody>
+          <tr class="sel"><td class="r">1</td><td class="r">125.300</td><td class="r">-48.120</td><td class="c">开胶</td><td class="r">180.050</td><td class="r">-48.120</td><td class="c">关胶</td><td class="r">8.000</td><td class="r">-12.350</td><td class="r">20.000</td><td class="r">-2.800</td><td class="r">0.200</td><td class="r">0.150</td></tr>
+          <tr><td class="r">2</td><td class="r">180.050</td><td class="r">-48.120</td><td class="c">关闭</td><td class="r">180.050</td><td class="r">-12.600</td><td class="c">关闭</td><td class="r">8.000</td><td class="r">-12.350</td><td class="r">20.000</td><td class="r">-2.800</td><td class="r">0.000</td><td class="r">0.000</td></tr>
+          <tr><td class="r">3</td><td class="r">180.050</td><td class="r">-12.600</td><td class="c">开胶</td><td class="r">124.900</td><td class="r">-12.600</td><td class="c">关胶</td><td class="r">8.000</td><td class="r">-12.350</td><td class="r">20.000</td><td class="r">-2.800</td><td class="r">0.200</td><td class="r">0.150</td></tr>
+          <tr><td class="r">4</td><td class="r">124.900</td><td class="r">-12.600</td><td class="c">关闭</td><td class="r">0.000</td><td class="r">0.000</td><td class="c">结束</td><td class="r">0.000</td><td class="r">0.000</td><td class="r">0.000</td><td class="r">0.000</td><td class="r">0.000</td><td class="r">0.000</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</body>
+</html>

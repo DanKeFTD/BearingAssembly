@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>掩膜涂抹 / 擦除功能优化修改说明（P0 + P1）</title>
+<style>
+  body { margin: 24px 32px; background: #ffffff; }
+  .title { font-family: 黑体, SimHei; font-size: 20pt; color: #1a1a1a; margin: 0 0 6pt 0; }
+  .subtitle { font-family: 宋体, SimSun; font-size: 10.5pt; color: #555555; margin: 0 0 12pt 0; }
+  .h2 { font-family: 黑体, SimHei; font-size: 14pt; color: #1a1a1a; margin: 16pt 0 6pt 0; }
+  .h3 { font-family: 黑体, SimHei; font-size: 12pt; color: #1a1a1a; margin: 10pt 0 4pt 0; }
+  p { font-family: 宋体, SimSun; font-size: 12pt; color: #1a1a1a; line-height: 1.75; margin: 0 0 6pt 0; }
+  li { font-family: 宋体, SimSun; font-size: 12pt; color: #1a1a1a; line-height: 1.75; margin: 0 0 2pt 0; }
+  td, th { font-family: 宋体, SimSun; font-size: 10.5pt; color: #1a1a1a; line-height: 1.55; padding: 4pt 6pt; border: 0.75pt solid #999999; vertical-align: top; }
+  th { font-family: 黑体, SimHei; font-size: 10.5pt; background-color: #eef1f5; text-align: left; }
+  .code { font-family: Consolas, 宋体; font-size: 10pt; color: #7a2e0e; }
+  .note { font-family: 宋体, SimSun; font-size: 10.5pt; color: #444444; line-height: 1.65; }
+  .tldr { border: 0.75pt solid #c9d4e3; background: #f5f8fc; padding: 8pt 12pt; margin: 4pt 0 12pt 0; }
+  .tldr p { font-size: 10.5pt; line-height: 1.7; margin: 0 0 3pt 0; }
+  .p0 { color: #9c2f2f; font-family: 黑体, SimHei; font-size: 10pt; white-space: nowrap; }
+  .p1 { color: #1f5c99; font-family: 黑体, SimHei; font-size: 10pt; white-space: nowrap; }
+  .ok { color: #1e6b3a; font-family: 黑体, SimHei; }
+  .warn { color: #9c2f2f; font-family: 黑体, SimHei; }
+  ul, ol { margin: 0 0 8pt 0; padding-left: 20pt; }
+</style>
+</head>
+<body>
+
+<p class="title">掩膜涂抹 / 擦除功能优化修改说明</p>
+<p class="subtitle">轴承组装机视觉系统 · HWindow_Tool 共享视觉控件层 + 相机参数页面 · 2026-12-20 · P0 + P1 完整版</p>
+
+<table style="width:100%; border-collapse:collapse; margin-bottom:10pt;">
+  <tr>
+    <th style="width:14%;">修改日期</th><td style="width:36%;">2026-12-20</td>
+    <th style="width:14%;">改动阶段</th><td style="width:36%;">P0 问题止血（6 项）+ P1 交互与性能重构（8 项）</td>
+  </tr>
+  <tr>
+    <th>涉及模块</th><td>HWindow_Tool（HWindow_Final / HWndCtrl）<br>MainCode 相机参数页面（4 个窗体）</td>
+    <th>改动类型</th><td>交互重构 + 渲染性能优化 + 稳定性修复</td>
+  </tr>
+  <tr>
+    <th>改动文件</th><td>共 10 个（1 + 1 + 4 个窗体 + 4 个设计器）</td>
+    <th>验证状态</th><td>静态检查通过；本机无编译环境，<strong>待 VS 重新生成后实测</strong></td>
+  </tr>
+  <tr>
+    <th>生效范围</th><td colspan="3">使用掩膜功能的 4 个相机参数页面：Form_PosCam、Form_BallCam、Form_GlauCam、Form_DispenseCheckCam。算法侧读取掩膜的 <span class="code">GetPaintRegion()</span> 接口与保存格式不变。</td>
+  </tr>
+</table>
+
+<div class="tldr">
+  <p><strong>结论摘要</strong></p>
+  <p>1. 根本症结是：原“涂抹 / 擦除”按钮的 Click 事件里跑 <span class="code">while (hv_Button != 4)</span> 阻塞循环，配合 <span class="code">Application.DoEvents()</span>、每 10ms 一次的整帧全量重绘，以及每帧往 <span class="code">hObjectWithColorList</span> 追加一条提示文字对象，导致手感卡、越涂越慢、且可以嵌套重入。</p>
+  <p>2. 方案分两步：<strong>P0</strong> 先止血（防重入、提示文字不再累积、擦除循环不再空转、颜色统一、尺寸输入安全、异常不再被吞）；<strong>P1</strong> 把阻塞循环换成<strong>常驻编辑模式 + 鼠标事件状态机 + 分层渲染</strong>，并补上圆形笔刷、实时尺寸、笔画插值、撤销 / 重做 / 清空 / 取消。</p>
+  <p>3. 最终生效的是 P1 的事件驱动实现；P0 的循环实现在 P1 重构时按项目约定<strong>整段逐行注释保留</strong>，P0 中尺寸输入安全（范围 1~500、步进 1）、<span class="code">LastPaintError</span> 字段等继续生效。</p>
+  <p>4. 操作方式变化：左键拖动绘制，<strong>再点一次当前工具按钮或右键 = 完成退出</strong>；编辑中可直接点另一个工具按钮切换涂抹 / 擦除；<strong>Esc = 取消回滚</strong>；<strong>Ctrl+Z / Ctrl+Y = 撤销 / 重做</strong>；面板新增“撤销”“清空”两个按钮。</p>
+  <p>5. 10 个文件静态复核通过（括号配平、编码换行、事件与方法对应、旧接口无残留活动引用）；需在 Visual Studio 中重新生成 <span class="code">x64\Debug\BearingAssembly.exe</span> 后生效。</p>
+  <p>6. <strong>实测修正（2026-12-20 12:08）</strong>：首版把鼠标事件的 <span class="code">e.X / e.Y</span> 当窗口像素又换算了一次，实测掩膜被画到图像右下方外面；已改为直接使用（HALCON 的 <span class="code">HMouseEventArgs.X/Y</span> 本身即图像坐标），详见 4.1。</p>
+</div>
+
+<p class="h2">一、需求背景与现状问题</p>
+<p>掩膜（涂抹 / 擦除）用于在相机画面上手工圈出需要忽略或需要检测的区域。实际使用时反馈“操作不流畅”：进涂抹要右键才能退出、改笔刷大小要退出重进、拖快了会漏涂、涂久了越用越卡、擦除完掩膜还会变色。逐段排查 <span class="code">HWindow_Final.cs</span>、<span class="code">HWndCtrl.cs</span> 和 4 个窗体的按钮处理后，确认问题集中在交互模型、渲染方式和输入健壮性三方面，共 10 条：</p>
+
+<table style="width:100%; border-collapse:collapse; margin-bottom:8pt;">
+  <tr>
+    <th style="width:5%;">编号</th>
+    <th style="width:30%;">现象</th>
+    <th>根因（修改前代码）</th>
+  </tr>
+  <tr><td>1</td><td>按钮一点就“停不下来”，必须右键退出</td><td><span class="code">btn_MaskAdd_Click</span> 内部执行 <span class="code">DrawRegion()</span>，其 <span class="code">while (hv_Button != 4)</span> 阻塞在 Click 事件里；按钮也没有选中态（两个按钮在设计器里 <span class="code">Checked</span> 都是 true，都是蓝底，分不出当前工具）。</td></tr>
+  <tr><td>2</td><td>改笔刷大小必须先右键退出，改完再点按钮</td><td>尺寸只在 Click 时读一次 <span class="code">int.Parse(this.db_MaskSize.Text)</span>，绘制循环中不再读取。</td></tr>
+  <tr><td>3</td><td>画错了只能靠擦，无法还原；也没有一键清空</td><td>没有进入编辑前的快照，也没有撤销 / 重做 / 清空 / 取消机制，涂抹直接改的就是界面已加载的 <span class="code">final_region</span>。</td></tr>
+  <tr><td>4</td><td>快速拖动出现“断点 / 漏涂”，要回头补</td><td>每轮循环只取一个鼠标位置盖一个方形笔刷，两次采样点之间不插值。</td></tr>
+  <tr><td>5</td><td>拖动手感卡，掩膜越大越慢</td><td>循环每轮都 <span class="code">DispObj(整张图)</span> + <span class="code">DispObj(整个已涂抹区域)</span> + <span class="code">AffineTransRegion(笔刷)</span> + <span class="code">DispObj(笔刷)</span>，再 <span class="code">Sleep(10)</span>；Union 随掩膜增大越来越慢。</td></tr>
+  <tr><td>6</td><td>涂 30 秒后滚轮缩放明显变卡、文字叠影</td><td>循环每帧调用 <span class="code">DispTxt</span>，而 <span class="code">HWndCtrl.DispText</span> 每次都往 <span class="code">hObjectWithColorList</span> 追加一个 <span class="code">HTextObject</span>（约 100 个/秒），只有退出时才清；期间每次重绘都把几千条文字重复画一遍。</td></tr>
+  <tr><td>7</td><td>擦除时 CPU 单核跑满；鼠标移出窗口后图形提交悬空</td><td><span class="code">WipeRegion</span> 循环没有 <span class="code">Thread.Sleep</span>（只有 DrawRegion 有）；<span class="code">flush_graphic=true</span> 写在“鼠标在窗内”分支里，鼠标移出后不会再恢复。</td></tr>
+  <tr><td>8</td><td>涂抹结束与擦除结束的掩膜颜色不一致</td><td>涂抹结束用 <span class="code">DispObj(final_region, "", true)</span>，擦除结束用 <span class="code">DispObj(final_region, "blue", true)</span>，同一块掩膜两套颜色，空字符串作颜色名也不可靠。</td></tr>
+  <tr><td>9</td><td>编辑时再点按钮可能闪退 / 状态错乱</td><td><span class="code">DoEvents</span> 期间其它按钮仍可点击；再点一次“涂抹”会嵌套进入 <span class="code">DrawRegion</span>，内层 <span class="code">SetBrushSize</span> 会把外层正在用的 <span class="code">brush_region.Dispose()</span> 掉；两处 <span class="code">catch</span> 是空的，异常被静默吞掉。</td></tr>
+  <tr><td>10</td><td>尺寸框清空 / 误输入直接弹未处理异常；输入框泛蓝灰</td><td><span class="code">DoubleInput</span> 没设 Min/Max，步进 <span class="code">Increment = 3</span>（30 按一下变 33），背景色为 <span class="code">ActiveCaption</span>；框空时 <span class="code">int.Parse</span> 抛 <span class="code">FormatException</span>，而 catch 里是 <span class="code">throw;</span> 直接抛到消息循环。</td></tr>
+</table>
+
+<p class="h2">二、优化方案总览</p>
+<p>按“先止血、再重构”推进：P0 只改现有实现，不动界面布局，先把稳定性问题封住；P1 在同一个入口上完成交互与渲染重构，同时把 P0 的循环实现整段替换掉。两阶段的对照关系如下：</p>
+
+<table style="width:100%; border-collapse:collapse; margin-bottom:8pt;">
+  <tr>
+    <th style="width:8%;">编号</th>
+    <th style="width:28%;">P0：先止血（不改布局）</th>
+    <th>P1：交互与性能重构</th>
+  </tr>
+  <tr>
+    <td><span class="p0">P0-1</span></td>
+    <td><span class="code">DrawRegion / WipeRegion</span> 入口加 <span class="code">if (this.DrawModel) return;</span>；8 个处理器入口同样判断，并临时禁用涂抹 / 擦除按钮、finally 恢复。</td>
+    <td><span class="p1">P1-1</span> 去掉 <span class="code">while + DoEvents</span>，改为事件驱动状态机，从根上不存在重入；按钮禁用逻辑取消，改由选中态表达当前工具。</td>
+  </tr>
+  <tr>
+    <td><span class="p0">P0-2</span></td>
+    <td><span class="code">HWndCtrl</span> 新增 <span class="code">DispTextTemp</span>（只画字、不进 <span class="code">hObjectWithColorList</span>），循环内改为每帧调用它。</td>
+    <td><span class="p1">P1-2</span> 提示文字不再画进图像，操作说明移到按钮 Tooltip；<span class="code">DispTextTemp</span> 作为 P0 遗留方法保留但不再调用。</td>
+  </tr>
+  <tr>
+    <td><span class="p0">P0-3</span></td>
+    <td><span class="code">WipeRegion</span> 循环补 <span class="code">Thread.Sleep(10)</span>；两处 <span class="code">flush_graphic=true</span> 移出“鼠标在窗内”分支。</td>
+    <td><span class="p1">P1-2</span> 新渲染每帧成对执行 <span class="code">flush_graphic false → true</span>，不再靠循环里反复切换。</td>
+  </tr>
+  <tr>
+    <td><span class="p0">P0-4</span></td>
+    <td>涂抹 / 擦除的初始显示与 finally 颜色统一为 <span class="code">"red"</span>（原 <span class="code">""</span> / <span class="code">"blue"</span>）。</td>
+    <td><span class="p1">P1-2</span> 编辑中统一用半透明红 <span class="code">SetRgba(255,0,0,75)</span> 绘制掩膜；退出后用 <span class="code">SetMaskOverlay</span> 固定显示红色掩膜。</td>
+  </tr>
+  <tr>
+    <td><span class="p0">P0-5</span></td>
+    <td>尺寸取值改 <span class="code">(int)Math.Round(db_MaskSize.Value)</span> + 下限兜底；设计器 <span class="code">Increment=1</span>、<span class="code">MinValue=1</span>、<span class="code">MaxValue=500</span>、背景改 <span class="code">Control</span>；<span class="code">SetBrushSize</span> 加宽高校验。</td>
+    <td><span class="p1">P1-3 / P1-6</span> 保留 P0-5 的全部设计器属性；笔刷尺寸改为绑定 <span class="code">ValueChanged</span> 实时生效，并加 <span class="code">[</span> <span class="code">]</span> 快捷键。</td>
+  </tr>
+  <tr>
+    <td><span class="p0">P0-6</span></td>
+    <td>新增 <span class="code">LastPaintError</span> 记录两处循环 catch；8 个处理器 catch 改为 <span class="code">Form_Main.ShowMessage</span> 提示，不再 rethrow。</td>
+    <td><span class="p1">P1-1 / P1-6</span> 新实现全部方法统一写 <span class="code">LastPaintError</span>，窗体 <span class="code">OnMaskToolButtonClick</span> 失败时提示“掩膜编辑启动失败：…”。</td>
+  </tr>
+</table>
+
+<p>P1 的 8 项内容：</p>
+<table style="width:100%; border-collapse:collapse; margin-bottom:8pt;">
+  <tr><th style="width:9%;">编号</th><th style="width:24%;">内容</th><th>要点</th></tr>
+  <tr><td><span class="p1">P1-1</span></td><td>常驻编辑模式</td><td><span class="code">HWndCtrl</span> 新增 <span class="code">WindowToImage</span> 坐标入口（实测修正后为直接透传图像坐标，见 4.1）；<span class="code">HWindow_Final</span> 订阅 <span class="code">HMouseDown / HMouseMove / HMouseUp</span>，用状态机管理“空闲 / 绘制中”；对外提供 <span class="code">BeginPaintEdit / EndPaintEdit</span> 等接口。</td></tr>
+  <tr><td><span class="p1">P1-2</span></td><td>分层渲染</td><td>每帧一次画完：底图 → 半透明红掩膜（含当前笔画预览）→ 白色圆形光标；33ms 节流 + 30ms 定时器补帧；不再往 <span class="code">hObjectWithColorList</span> 塞临时对象；退出用 <span class="code">SetMaskOverlay</span> 替换式叠加项 + 整窗 <span class="code">repaint</span>。</td></tr>
+  <tr><td><span class="p1">P1-3</span></td><td>圆形笔刷 + 实时尺寸</td><td><span class="code">GenCircle(row, col, 直径/2)</span>，直径单位仍为图像像素；<span class="code">db_MaskSize.ValueChanged</span> 立即调 <span class="code">SetBrushDiameter</span>，拖动中改尺寸会先结束当前笔。</td></tr>
+  <tr><td><span class="p1">P1-4</span></td><td>撤销 / 重做 / 清空 / 取消</td><td>每笔一个快照，栈上限 20；清空后保持“未初始化 = 无掩膜”语义且可撤销；Esc 回滚到进入编辑前；统一用带 <span class="code">IsInitialized</span> 保护的 <span class="code">DisposePaintObj</span> 释放。</td></tr>
+  <tr><td><span class="p1">P1-5</span></td><td>键盘快捷键</td><td><span class="code">ProcessCmdKey</span> 在编辑模式下优先处理：Ctrl+Z 撤销、Ctrl+Y / Ctrl+Shift+Z 重做、Esc 取消退出、<span class="code">[</span> / <span class="code">]</span> 笔刷 ±1，并同步尺寸框。</td></tr>
+  <tr><td><span class="p1">P1-6</span></td><td>窗体按钮逻辑收敛</td><td>4 个窗体各 2 个旧处理器合并为 <span class="code">OnMaskToolButtonClick(bool erase)</span>；新增撤销 / 清空 / 尺寸变化 / 状态同步处理器；编辑中屏蔽同面板其它参数控件并记录原状态。</td></tr>
+  <tr><td><span class="p1">P1-7</span></td><td>面板按钮与提示</td><td>两个原按钮 <span class="code">Checked</span> 改 false（选中态交给代码）；新增“撤销”“清空”两个按钮；操作说明写进 Tooltip。</td></tr>
+  <tr><td><span class="p1">P1-8</span></td><td>边界保护</td><td>换图（<span class="code">Image</span> setter）、外部 <span class="code">SetPaintRegion</span>、切换检测工具（<span class="code">GetCurTool</span>）前先结束编辑；鼠标移出窗口时未完成的一笔先收笔并隐藏光标。</td></tr>
+</table>
+
+<p class="h2">三、新交互方式（操作说明）</p>
+<p>编辑模式是“常驻”的：进入后一直保持，直到主动完成或取消；期间可以随时改笔刷大小、切涂抹 / 擦除、撤销重做，无需退出重进。</p>
+
+<table style="width:100%; border-collapse:collapse; margin-bottom:8pt;">
+  <tr><th style="width:22%;">操作</th><th style="width:30%;">方式</th><th>行为说明</th></tr>
+  <tr><td>进入掩膜编辑</td><td>点“涂抹掩膜”或“擦除掩膜”按钮</td><td>进入编辑模式并选中对应工具（按钮高亮）；记录进入前快照，清空撤销 / 重做栈；同面板其它参数控件临时置灰。</td></tr>
+  <tr><td>绘制一笔</td><td>左键按下 → 拖动 → 松开</td><td>按下时把当前掩膜压入撤销栈；拖动实时预览（涂抹为并集、擦除为差集）；松开时把这一笔一次性合并进 <span class="code">final_region</span>。</td></tr>
+  <tr><td>切换涂抹 / 擦除</td><td>编辑中点另一个按钮</td><td>只切换工具不退出（由 <span class="code">BeginPaintEdit(erase)</span> 在已处于编辑模式时改写 <span class="code">_paintErase</span> 并重绘）；若有未完成的一笔先收笔。</td></tr>
+  <tr><td>完成并退出</td><td>再点一次“当前工具”按钮，或点鼠标右键</td><td>提交本次全部笔画，退出编辑模式，恢复面板控件，沿用统一的红色掩膜叠加显示。</td></tr>
+  <tr><td>取消本次编辑</td><td>Esc 键</td><td>回滚到进入编辑前的掩膜并退出，不保留本次任何涂抹 / 擦除 / 清空结果。</td></tr>
+  <tr><td>撤销 / 重做</td><td>“撤销”按钮、Ctrl+Z / Ctrl+Y、Ctrl+Shift+Z</td><td>以“一笔”为一步；新画一笔后重做链清空；撤销按钮仅在可撤销时可用。</td></tr>
+  <tr><td>清空整个掩膜</td><td>“清空”按钮</td><td>把掩膜置为未初始化（等价于“没有掩膜”）；该操作本身可撤销。</td></tr>
+  <tr><td>调笔刷大小</td><td>改尺寸框，或 <span class="code">[</span> / <span class="code">]</span></td><td>立即生效（范围 1~500，步进 1，图像像素）；笔刷为圆形，直径 = 设定值；键盘调整会同步回写尺寸框。</td></tr>
+</table>
+
+<p class="note">说明：编辑中未按左键时，鼠标位置会显示一个白色圆形轮廓（<span class="code">margin</span> 绘制），即实际落笔范围；掩膜预览为半透明红色（<span class="code">RGBA 255,0,0,75</span>）。</p>
+
+<p class="h2">四、改动明细（按文件）</p>
+<table style="width:100%; border-collapse:collapse; margin-bottom:8pt;">
+  <tr><th style="width:30%;">文件</th><th style="width:18%;">涉及编号</th><th>改动概述</th></tr>
+  <tr>
+    <td class="code">HWindow_Tool/Model/HWndCtrl.cs</td>
+    <td><span class="p0">P0-2</span> <span class="p1">P1-1 / P1-2 / P1-8</span></td>
+    <td>新增 <span class="code">DispTextTemp</span>、<span class="code">WindowToImage</span>、<span class="code">SetMaskOverlay</span> 与 <span class="code">_maskOverlayEntry</span>；<span class="code">clearHObjectWithColorList</span> 同步置空引用。</td>
+  </tr>
+  <tr>
+    <td class="code">HWindow_Tool/HWindow_Final.cs</td>
+    <td><span class="p0">P0-1~P0-6</span> <span class="p1">P1-1~P1-8</span></td>
+    <td>旧 <span class="code">#region 涂抹工具</span> 整段逐行注释保留；新增 <span class="code">#region 掩膜编辑</span>（字段、属性、事件、编辑接口、渲染、鼠标事件、撤销栈等）；构造函数、<span class="code">ProcessCmdKey</span>、<span class="code">Image</span> setter、<span class="code">MouseLeave</span>、<span class="code">SetPaintRegion</span> 各加了挂接 / 保护。</td>
+  </tr>
+  <tr>
+    <td class="code">Form_PosCam.cs<br>Form_BallCam.cs<br>Form_GlauCam.cs<br>Form_DispenseCheckCam.cs</td>
+    <td><span class="p0">P0-1 / P0-5 / P0-6</span> <span class="p1">P1-6 / P1-8</span></td>
+    <td>每窗体：旧 8 个 P0 处理器逐行注释；新增 <span class="code">btn_MaskAdd_Click / btn_MaskDec_Click / btn_MaskUndo_Click / btn_MaskClear_Click / db_MaskSize_ValueChanged / OnPaintStateChanged / OnBrushDiameterChanged / OnMaskToolButtonClick / SetMaskPanelOtherControlsEnabled</span>；<span class="code">GetCurTool</span> 开头加退出编辑保护。</td>
+  </tr>
+  <tr>
+    <td class="code">Form_PosCam.designer.cs<br>Form_BallCam.designer.cs<br>Form_GlauCam.designer.cs<br>Form_DispenseCheckCam.designer.cs</td>
+    <td><span class="p0">P0-5</span> <span class="p1">P1-3 / P1-6 / P1-7</span></td>
+    <td>尺寸框属性（范围 / 步进 / 背景）；新增 <span class="code">btn_MaskUndo</span>、<span class="code">btn_MaskClear</span> 控件与事件绑定；原按钮 <span class="code">Checked=false</span>、Tooltip 改为操作说明；绑定 <span class="code">db_MaskSize.ValueChanged</span>、<span class="code">hWindow_Final1.PaintStateChanged</span>、<span class="code">BrushDiameterChanged</span>。</td>
+  </tr>
+</table>
+
+<p class="h3">4.1 HWndCtrl.cs</p>
+<ul>
+  <li><strong>P0-2 <span class="code">DispTextTemp(string conten, string color, int row, int col, int size = 10)</span></strong>：只执行 <span class="code">SetColor / SetFont / Tposition / WriteString</span>，不往 <span class="code">hObjectWithColorList</span> 追加对象。P1 后已无调用，保留备查。</li>
+  <li><strong>P1-1 <span class="code">WindowToImage(double x, double y, out double row, out double col)</span></strong>：<span class="code">row = y; col = x;</span> 直接透传。<span class="warn">实测修正</span>：HALCON <span class="code">HWindowControl</span> 的 <span class="code">HMouseEventArgs.X / Y</span> 本身就是图像坐标（列 / 行）——同文件 <span class="code">zoomImage(e.X, e.Y)</span>、<span class="code">ZoomWindow.SetPart(e.Y±…, e.X±…)</span>、<span class="code">roiController.mouseDownAction(e.X, e.Y)</span> 都直接这样用。初版按 <span class="code">ImgRow1..ImgCol2</span> 与控件宽高又换算一次，坐标被放大，掩膜被画到图像右下方外面；已把换算代码注释保留并改为透传。</li>
+  <li><strong>P1-2 <span class="code">SetMaskOverlay(HObject region, string color = "red")</span></strong>：私有字段 <span class="code">_maskOverlayEntry</span> 只保留一份掩膜叠加项，新一次设置先移除并释放旧项，再以 <span class="code">HObjectWithColor(temp, color)</span>（<span class="code">isPaintObj = true</span>）加入列表。修复原 <span class="code">DispObj</span> 每次退出编辑都追加一份、反复进出越来越慢的问题。</li>
+  <li><strong>P1-8</strong>：<span class="code">clearHObjectWithColorList</span> 清空列表后同步把 <span class="code">_maskOverlayEntry = null</span>，避免悬空引用。</li>
+</ul>
+<p class="note">该文件原为 GBK 无 BOM 编码，所有新增代码与中文注释按 GBK 原编码写入，未做整文件转码。</p>
+
+<p class="h3">4.2 HWindow_Final.cs（核心）</p>
+<p><strong>旧实现处理</strong>：原 <span class="code">#region 涂抹工具</span>（包含 <span class="code">brush_region / final_region</span> 旧字段、<span class="code">SetBrushSize</span>、<span class="code">DrawRegion</span>、<span class="code">WipeRegion</span>）整段逐行 <span class="code">//</span> 注释，头部加一行标记说明停用原因。以下符号保留活动定义以兼容其它窗体设计器里的 <span class="code">= null</span> 赋值：<span class="code">public HObject brush_region</span>、<span class="code">public HObject final_region</span>、<span class="code">public string LastPaintError</span>。</p>
+
+<p><strong>新增活动接口</strong>（均在 <span class="code">#region 掩膜编辑（P1 事件驱动）</span> 内）：</p>
+<table style="width:100%; border-collapse:collapse; margin-bottom:8pt;">
+  <tr><th style="width:34%;">成员</th><th>说明</th></tr>
+  <tr><td class="code">bool BeginPaintEdit(bool erase)</td><td>进入编辑模式；已在编辑中则只切换工具（不重置快照与撤销栈）。校验图像已加载、设置 <span class="code">HSystem</span> 的 width/height、记录进入前快照、清空撤销/重做栈、置 <span class="code">DrawModel = true</span>、首帧渲染并触发 <span class="code">PaintStateChanged</span>。</td></tr>
+  <tr><td class="code">void EndPaintEdit(bool commit)</td><td>结束编辑。<span class="code">commit=true</span> 提交并释放进入前快照；<span class="code">false</span> 把 <span class="code">final_region</span> 还原为进入前快照。之后调用 <span class="code">SetMaskOverlay(final_region, "red")</span> + <span class="code">repaint()</span> 恢复整窗显示，置 <span class="code">DrawModel = false</span>。</td></tr>
+  <tr><td class="code">void SetPaintTool(bool erase)</td><td>编辑中切换工具，收笔后切换并重绘（按钮处理器实际走 <span class="code">BeginPaintEdit</span> + <span class="code">SetBrushDiameter</span> 的路径）。</td></tr>
+  <tr><td class="code">void SetBrushDiameter(int d)</td><td>限制 1~500 后更新笔刷直径；编辑中立即重绘，并触发 <span class="code">BrushDiameterChanged</span> 让窗体回写尺寸框。</td></tr>
+  <tr><td class="code">void PaintUndo() / PaintRedo()</td><td>撤销 / 重做一笔；栈上限 20（<span class="code">PaintUndoMax</span>），溢出释放最旧快照。</td></tr>
+  <tr><td class="code">void PaintClear()</td><td>先把当前掩膜压入撤销栈，再把 <span class="code">final_region</span> 置为 <span class="code">new HObject()</span>（未初始化 = 无掩膜）。</td></tr>
+  <tr><td class="code">void PaintCancel()</td><td>回滚到进入编辑前并退出（Esc 调用）。</td></tr>
+  <tr><td class="code">InPaintEditMode / PaintEraseMode / PaintCanUndo / PaintCanRedo / BrushDiameter</td><td>只读状态属性，供窗体同步按钮与提示。</td></tr>
+  <tr><td class="code">event Action PaintStateChanged<br>event Action&lt;int&gt; BrushDiameterChanged</td><td>编辑状态 / 工具 / 撤销可用性变化；笔刷直径变化（键盘调尺寸时通知窗体同步）。</td></tr>
+  <tr><td class="code">HRegion GetPaintRegion()<br>void SetPaintRegion(HRegion reg)</td><td>保持原算法读取接口不变；<span class="code">SetPaintRegion</span> 若正在编辑会先 <span class="code">EndPaintEdit(false)</span> 再赋值。</td></tr>
+</table>
+
+<p><strong>构造函数与键盘挂接</strong>：
+<br>· 构造函数在原有 <span class="code">HMouseDown += mCtrl_HWindow_HMouseDown_GetKeyFocus</span> 之后，新增订阅 <span class="code">HMouseDown / HMouseMove / HMouseUp</span> 三个绘制事件，并创建 30ms 的 <span class="code">_paintRenderTimer</span>（<span class="code">Tick → RenderPaintScene</span>）。
+<br>· <span class="code">ProcessCmdKey</span> 开头，在 <span class="code">_paintEditMode</span> 为 true 时优先拦截：Ctrl+Z（不带 Shift）撤销、Ctrl+Y 或 Ctrl+Shift+Z 重做、Esc 取消、<span class="code">[</span> / <span class="code">]</span> 笔刷 -1 / +1，命中即 <span class="code">return true</span>；原有方向键微调 ROI 的逻辑保持不动（它本就有 <span class="code">!drawModel</span> 保护）。
+<br>· <span class="code">Image</span> setter 开头：若正在编辑先 <span class="code">EndPaintEdit(false)</span>，避免换图后笔刷坐标与掩膜错位。
+<br>· <span class="code">mCtrl_HWindow_MouseLeave</span>：编辑中若有一笔未结束，先 <span class="code">FinishPaintStroke()</span>；清空悬停坐标并重绘以隐藏光标。</p>
+
+<p><strong>内部方法</strong>：<span class="code">RenderPaintScene</span>（整帧渲染）、<span class="code">AddPaintSegment</span>（笔画插值）、<span class="code">GenPaintBrush</span>（生成圆形笔刷）、<span class="code">FinishPaintStroke</span>（收笔合并）、<span class="code">PushPaintUndoSnapshot / ClonePaintRegion / ClearPaintStacks</span>（快照栈）、<span class="code">DisposePaintObj / DisposePaintStroke</span>（带 <span class="code">IsInitialized</span> 保护的释放）、<span class="code">RequestPaintRender / PaintRenderTimer_Tick</span>（节流补帧）、<span class="code">RaisePaintStateChanged</span>、<span class="code">mCtrl_HWindow_PaintMouseDown / Move / Up</span>。</p>
+
+<p class="h3">4.3 四个相机窗体（.cs，4 份同构改法）</p>
+<p>每个窗体（Form_PosCam / Form_BallCam / Form_GlauCam / Form_DispenseCheckCam）保留原方法名 <span class="code">btn_MaskAdd_Click</span>、<span class="code">btn_MaskDec_Click</span>（设计器 <span class="code">Click +=</span> 绑定不变），旧的 P0 阻塞式处理器整段逐行注释。新增处理器与职责：</p>
+<table style="width:100%; border-collapse:collapse; margin-bottom:8pt;">
+  <tr><th style="width:34%;">方法</th><th>职责</th></tr>
+  <tr><td class="code">btn_MaskAdd_Click / btn_MaskDec_Click</td><td>单行转发到 <span class="code">OnMaskToolButtonClick(false / true)</span>。</td></tr>
+  <tr><td class="code">OnMaskToolButtonClick(bool erase)</td><td>统一入口：编辑中且点的就是当前工具 → <span class="code">EndPaintEdit(true)</span> 完成退出；否则读尺寸框、<span class="code">SetBrushDiameter</span>、<span class="code">BeginPaintEdit(erase)</span>（首点进入 / 编辑中点另一个工具即切换）。未加载图像时提示“图像未加载！”；启动失败时提示 <span class="code">LastPaintError</span>。</td></tr>
+  <tr><td class="code">btn_MaskUndo_Click / btn_MaskClear_Click</td><td>分别调用 <span class="code">PaintUndo()</span> / <span class="code">PaintClear()</span>。</td></tr>
+  <tr><td class="code">db_MaskSize_ValueChanged</td><td>取整并下限兜底后调 <span class="code">SetBrushDiameter(d)</span>，尺寸框改动实时生效。</td></tr>
+  <tr><td class="code">OnPaintStateChanged / OnBrushDiameterChanged</td><td>订阅 <span class="code">PaintStateChanged</span>：同步 <span class="code">btn_MaskAdd / btn_MaskDec.Checked</span>（高亮当前工具）、<span class="code">btn_MaskUndo.Enabled</span>（编辑中且有可撤销）、<span class="code">btn_MaskClear.Enabled</span>（仅编辑中），并调用面板控件屏蔽。订阅 <span class="code">BrushDiameterChanged</span>：键盘 <span class="code">[ ]</span> 调尺寸时回写 <span class="code">db_MaskSize.Value</span>。</td></tr>
+  <tr><td class="code">SetMaskPanelOtherControlsEnabled(bool)</td><td>遍历 <span class="code">groupPanel1.Controls</span>，跳过 4 个掩膜按钮、<span class="code">db_MaskSize</span>、<span class="code">lab8</span>；用 <span class="code">_maskPanelShielded</span> 与 <span class="code">_maskPanelDisabled</span> 记录原可用状态，只在进入 / 退出编辑各切一次，退出时只恢复原本可用的控件（防止抬笔触发的状态同步重复屏蔽或把本来禁用的控件打开）。</td></tr>
+  <tr><td colspan="2"><span class="code">GetCurTool(int index)</span> 开头：若 <span class="code">InPaintEditMode</span> 先 <span class="code">EndPaintEdit(true)</span>，再切换检测工具，避免掩膜 / 笔刷状态写回上一个工具。</td></tr>
+</table>
+
+<p class="h3">4.4 四个设计器（.designer.cs）</p>
+<ul>
+  <li><strong>尺寸框（P0-5，保留）</strong>：<span class="code">db_MaskSize.Increment</span> 由 <span class="code">3D</span> 改为 <span class="code">1D</span>；新增 <span class="code">MinValue = 1D</span>、<span class="code">MaxValue = 500D</span>；<span class="code">BackgroundStyle.BackColor</span> 由 <span class="code">ActiveCaption</span> 改为 <span class="code">Control</span>（原泛蓝灰观感）。</li>
+  <li><strong>原按钮（P1-7）</strong>：<span class="code">btn_MaskAdd.Checked</span>、<span class="code">btn_MaskDec.Checked</span> 由 <span class="code">true</span> 改为 <span class="code">false</span>，选中态交给代码同步；Tooltip 改为操作说明：“涂抹掩膜（点击进入编辑，左键拖动涂抹；再点本按钮或右键完成）”、“擦除掩膜（编辑中切换橡皮，左键拖动擦除；再点本按钮或右键完成）”。</li>
+  <li><strong>新增两个按钮（P1-7）</strong>，加入 <span class="code">groupPanel1</span>（不占用现有控件位置：位于 x=145~199，右侧 x=200 为测圆按钮所在容器，下方 y=251 为 <span class="code">tabControl1</span>）：
+
+<table style="width:100%; border-collapse:collapse; margin:4pt 0 6pt 0;">
+  <tr><th style="width:20%;">控件</th><th style="width:10%;">文本</th><th style="width:16%;">位置 / 尺寸</th><th style="width:10%;">TabIndex</th><th>初始状态 / 绑定</th></tr>
+  <tr><td class="code">btn_MaskUndo</td><td>撤销</td><td>(145, 199) / 54×21</td><td>216</td><td>初始 <span class="code">Enabled = false</span>；Tooltip“撤销上一笔（Ctrl+Z），重做 Ctrl+Y”；<span class="code">Click → btn_MaskUndo_Click</span>。</td></tr>
+  <tr><td class="code">btn_MaskClear</td><td>清空</td><td>(145, 225) / 54×21</td><td>217</td><td>初始 <span class="code">Enabled = false</span>；Tooltip“清空整个掩膜（可撤销）”；<span class="code">Click → btn_MaskClear_Click</span>。</td></tr>
+</table>
+  </li>
+  <li><strong>事件绑定（P1-3 / P1-6）</strong>：<span class="code">db_MaskSize.ValueChanged → db_MaskSize_ValueChanged</span>；<span class="code">hWindow_Final1.PaintStateChanged → OnPaintStateChanged</span>；<span class="code">hWindow_Final1.BrushDiameterChanged → OnBrushDiameterChanged</span>。三者都写在 <span class="code">InitializeComponent()</span> 内，因为这几个窗体有多个构造函数、各自都会调用它，不能只挂到某个构造函数。</li>
+</ul>
+
+<p class="h2">五、关键实现说明（设计点）</p>
+
+<p class="h3">1. 事件驱动状态机，替代 while + DoEvents</p>
+<p>编辑状态由 <span class="code">_paintEditMode</span>（是否在编辑）、<span class="code">_paintErase</span>（当前工具）、<span class="code">_paintStrokeActive</span>（是否有一笔正在进行）三个标志表达。鼠标事件直接由 <span class="code">HMouseDown / Move / Up</span> 驱动：按下开始一笔，移动做插值预览，抬起合并入掩膜。没有同步等待循环，也就没有 <span class="code">DoEvents</span> 期间按钮仍可点、嵌套进入的问题。编辑中 <span class="code">DrawModel = true</span> 继续保留，使 <span class="code">HWndCtrl</span> 原有的缩放、拖动与 ROI 鼠标处理照旧直接 return，互不干扰。</p>
+
+<p class="h3">2. 分层渲染：每帧一次画完，不再累积对象</p>
+<p><span class="code">RenderPaintScene()</span> 的执行顺序：<span class="code">SetSystem("flush_graphic","false")</span> → <span class="code">DispObj(this.Image)</span> 画底图 → 画掩膜（已提交的 <span class="code">final_region</span> 与当前笔画预览：涂抹用 <span class="code">Union2</span>、擦除用 <span class="code">Difference</span>，再以 <span class="code">SetDraw("fill") + SetRgba(255,0,0,75)</span> 半透明红绘制）→ 画白色圆形光标轮廓（<span class="code">SetDraw("margin")</span>）→ 恢复 <span class="code">margin</span> 与默认颜色 → <span class="code">flush_graphic = "true"</span>。整帧不使用 <span class="code">hObjectWithColorList</span> 存临时对象，也去掉了每帧 <span class="code">DispObj(整图)</span>、<span class="code">AffineTransRegion</span> 的做法。</p>
+<p>渲染节流：<span class="code">HMouseMove</span> 只更新坐标与笔画，调用 <span class="code">RequestPaintRender()</span> —— 距上次渲染 ≥ 33ms 立即画，否则启动 30ms 定时器在下一次 tick 补画；合并后的 <span class="code">final_region</span> 只在抬笔时做一次，拖动过程中不反复对整张掩膜做并 / 差集。</p>
+
+<p class="h3">3. 圆形笔刷与笔画插值</p>
+<p>笔刷用 <span class="code">GenCircle(row, col, _brushDiameter / 2.0)</span> 生成，<strong>直径 = 尺寸框数值，单位仍为图像像素</strong>（与旧版口径一致，随缩放视觉大小变化；白色光标轮廓就是实际落笔范围）。由于同数值圆形面积约为原方形笔刷的 78.5%，原来习惯填 30 的用户可适当调到 34 左右。</p>
+<p>拖动时 <span class="code">AddPaintSegment(r0,c0,r1,c1)</span> 以上一坐标到当前坐标的线段为轴，按步长 <span class="code">0.7 × 半径</span> 生成一串圆点（单次移动上限 300 点，防止异常跳跃拖慢界面），并集进当前笔画区域 <span class="code">_paintStrokeRegion</span>。这样两点间距始终小于半径，快速拖动不会出现断点 / 漏涂。</p>
+
+<p class="h3">4. 撤销 / 重做 / 清空 / 取消</p>
+<ul>
+  <li>快照使用 <span class="code">new HObject(final_region)</span>（HALCON 句柄引用拷贝，成本低）；<span class="code">PaintUndoMax = 20</span>，超出时释放并移除最旧一份。</li>
+  <li>左键按下时先把当前掩膜压入撤销栈并清空重做栈；每一“笔”对应一步，而不是每帧一步。撤销时先把当前状态压入重做栈再恢复上一快照。</li>
+  <li>清空把 <span class="code">final_region</span> 置为未初始化的 <span class="code">new HObject()</span>，保持“从未涂抹 = 无掩膜”的语义，避免保存空 region 影响算法；清空操作可撤销恢复。</li>
+  <li>Esc 取消时用进入编辑前记录的 <span class="code">_paintEntrySnapshot</span> 回滚，然后退出编辑。</li>
+  <li>所有掩膜对象释放统一走 <span class="code">DisposePaintObj</span>，先判断 <span class="code">IsInitialized()</span> 再 <span class="code">Dispose()</span>，避免快照里是空对象时释放异常。</li>
+</ul>
+
+<p class="h3">5. 叠加层替换式显示（修复“反复进出越来越慢”）</p>
+<p>旧实现退出编辑时调用 <span class="code">DispObj(final_region)</span>，每次都会往 <span class="code">hObjectWithColorList</span> 追加一份掩膜对象；反复进出编辑、或每次保存预览都多留一份，重绘越来越重。现在改为 <span class="code">SetMaskOverlay(final_region, "red")</span>：内部 <span class="code">_maskOverlayEntry</span> 始终只保存一份，设置前先移除并释放旧项；退出后再 <span class="code">repaint()</span> 一次，把编辑模态期间跳过的其它叠加层与 ROI 一起恢复。</p>
+
+<p class="h3">6. 窗体 UI 状态同步</p>
+<p><span class="code">HWindow_Final</span> 不直接引用任何窗体控件，所有状态变化通过 <span class="code">PaintStateChanged</span> 事件抛给窗体，窗体在 <span class="code">OnPaintStateChanged</span> 里统一同步按钮高亮与可用性。面板控件屏蔽采用“记录原状态”的方式：只在进入编辑时把原本可用的控件禁用并记入 <span class="code">_maskPanelDisabled</span>，退出时仅恢复这些控件；抬笔等动作也会触发状态同步，靠 <span class="code">_maskPanelShielded</span> 避免重复执行。</p>
+
+<p class="h3">7. 键盘处理</p>
+<p><span class="code">ProcessCmdKey</span> 在编辑模式下优先消费掩膜快捷键（撤销 / 重做 / 取消 / 调笔刷），非编辑模式直接放行；原有的方向键微调 ROI 逻辑未改动，由于 <span class="code">DrawModel = true</span> 时本来就会跳过，两者不会冲突。</p>
+
+<p class="h3">8. 编码与旧代码约定</p>
+<p>按项目约定：旧代码不删除，一律逐行注释保留，并在改动处加 <span class="code">//===== 2026-12-20 修改：…（旧代码保留在下面注释里）=====</span> 中文标记。全部改动文件统一 <strong>UTF-8 带 BOM + CRLF</strong>，例外是 <span class="code">HWndCtrl.cs</span>（原文件为 GBK 无 BOM，保持原编码写入，未转码）。</p>
+
+<p class="h2">六、改动文件与标记数量</p>
+<table style="width:100%; border-collapse:collapse; margin-bottom:8pt;">
+  <tr><th style="width:40%;">文件（相对工作区根）</th><th style="width:12%;">行数</th><th style="width:14%;">修改标记数</th><th>编码 / 换行</th></tr>
+  <tr><td class="code">HWindow_Tool/Model/HWndCtrl.cs</td><td>1408</td><td>5</td><td>GBK 无 BOM / CRLF（保持原样）</td></tr>
+  <tr><td class="code">HWindow_Tool/HWindow_Final.cs</td><td>1685</td><td>28</td><td>UTF-8 带 BOM / CRLF</td></tr>
+  <tr><td class="code">MainCode/04—FormCam/VisionPara/LocalAlgo/Form_PosCam.cs</td><td>4209</td><td>17</td><td>UTF-8 带 BOM / CRLF</td></tr>
+  <tr><td class="code">MainCode/04—FormCam/VisionPara/LocalAlgo/Form_BallCam.cs</td><td>4046</td><td>17</td><td>UTF-8 带 BOM / CRLF</td></tr>
+  <tr><td class="code">MainCode/04—FormCam/VisionPara/LocalAlgo/Form_GlauCam.cs</td><td>4040</td><td>17</td><td>UTF-8 带 BOM / CRLF</td></tr>
+  <tr><td class="code">MainCode/04—FormCam/VisionPara/LocalAlgo/Form_DispenseCheckCam.cs</td><td>4043</td><td>17</td><td>UTF-8 带 BOM / CRLF</td></tr>
+  <tr><td class="code">MainCode/04—FormCam/VisionPara/LocalAlgo/Form_PosCam.designer.cs</td><td>6645</td><td>11</td><td>UTF-8 带 BOM / CRLF</td></tr>
+  <tr><td class="code">MainCode/04—FormCam/VisionPara/LocalAlgo/Form_BallCam.designer.cs</td><td>6643</td><td>11</td><td>UTF-8 带 BOM / CRLF</td></tr>
+  <tr><td class="code">MainCode/04—FormCam/VisionPara/LocalAlgo/Form_GlauCam.designer.cs</td><td>6643</td><td>11</td><td>UTF-8 带 BOM / CRLF</td></tr>
+  <tr><td class="code">MainCode/04—FormCam/VisionPara/LocalAlgo/Form_DispenseCheckCam.designer.cs</td><td>6643</td><td>11</td><td>UTF-8 带 BOM / CRLF</td></tr>
+</table>
+<p class="note">合计 10 个文件、145 处修改标记。“行数”为修改后文件总行数，含逐行注释保留的旧实现。</p>
+
+<p class="h2">七、静态复核结果</p>
+<ul>
+  <li><span class="ok">通过</span> 10 个文件 <span class="code">{}</span>、<span class="code">()</span>、<span class="code">[]</span> 配平均为 0。</li>
+  <li><span class="ok">通过</span> 全部文件为 CRLF 换行；除 <span class="code">HWndCtrl.cs</span>（GBK 无 BOM，维持原编码）外均为 UTF-8 带 BOM。</li>
+  <li><span class="ok">通过</span> 4 个窗体的设计器 <span class="code">Click += / ValueChanged += / PaintStateChanged += / BrushDiameterChanged +=</span> 绑定均能对应到活动方法；原 8 个处理器方法名未变。</li>
+  <li><span class="ok">通过</span> <span class="code">SetBrushSize / DrawRegion / WipeRegion</span> 已无任何活动引用，仅存在于注释行；设计器里对 <span class="code">brush_region / final_region</span> 的 <span class="code">= null</span> 赋值由保留的公共属性兼容。</li>
+  <li><span class="warn">未执行</span> 本机无 Visual Studio / MSBuild，且缺少 DevComponents、Halcon 等引用，<strong>无法编译验证</strong>，以上仅为静态检查。</li>
+</ul>
+
+<p class="h2">八、行为变化与注意事项</p>
+<ul>
+  <li><strong>笔刷形状与尺寸</strong>：由方形 <span class="code">w×h</span> 改为圆形、直径 = 尺寸值，单位仍是图像像素；同数值下面积约为原来的 78.5%，手感会偏细，按需调大即可。尺寸范围为 1~500、步进 1。</li>
+  <li><strong>完成方式</strong>：不再用右键“跳出循环”的思路，但保留了右键完成；更直接的方式是<strong>再点一次当前工具按钮</strong>。取消统一用 Esc。</li>
+  <li><strong>面板按钮</strong>：只新增“撤销”“清空”两个（面板空位仅够两个）；没有独立的“完成”按钮和重做按钮，重做走 Ctrl+Y / Ctrl+Shift+Z，完成走“再点当前工具 / 右键”，四个按钮的 Tooltip 已写明。</li>
+  <li><strong>擦除的保护</strong>：还没有任何掩膜时执行擦除，不会再像旧代码那样把笔刷区域当成掩膜生成（旧逻辑会把 <span class="code">brush_region</span> 赋给掩膜）；此时擦除为空操作。</li>
+  <li><strong>编辑中屏蔽控件</strong>：进入编辑后，<span class="code">groupPanel1</span> 内除 4 个掩膜按钮、<span class="code">db_MaskSize</span>、<span class="code">lab8</span> 之外的控件全部置灰，避免边涂边改阈值 / 极性 / ROI 造成状态错乱；退出后只恢复原本可用的控件。</li>
+  <li><strong>保存与算法不变</strong>：<span class="code">GetPaintRegion()</span> 仍返回 <span class="code">final_region</span>；清空后 <span class="code">final_region</span> 为未初始化对象，保存参数与算法侧应按“无掩膜”处理，与旧版“从未涂抹”一致。</li>
+  <li><strong>需重新编译</strong>：<span class="code">x64\Debug\BearingAssembly.exe</span> 是旧构建，需在 VS 重新生成解决方案（含 HWindow_Tool 与 MainCode）后功能才会生效。</li>
+</ul>
+
+<p class="h2">九、回归验证清单（建议按顺序执行）</p>
+<ol>
+  <li>连续涂抹约 30 秒后滚轮缩放：画面不叠影、不越来越卡；提示文字不再出现，操作提示改看按钮 Tooltip。</li>
+  <li>快速拖动、急转弯：笔画连续无断点、无漏涂；落笔边缘与白色圆形光标轮廓一致。</li>
+  <li>涂抹过程中直接点“擦除掩膜”按钮：切换为橡皮且不退出编辑；再点“涂抹掩膜”切回；点当前工具按钮或右键可完成退出。</li>
+  <li>撤销 / 重做：每画一笔后点“撤销”回退一笔、Ctrl+Y 或 Ctrl+Shift+Z 恢复；“撤销”按钮在无可撤销时为灰；新画一笔后重做失效。</li>
+  <li>清空：点“清空”后画面掩膜消失，可撤销恢复；清空后保存参数并触发一次检测，确认算法按“无掩膜”处理。</li>
+  <li>Esc 取消：画几笔后按 Esc，掩膜回滚到进入编辑前的状态并退出，按钮恢复可用。</li>
+  <li>尺寸实时生效：编辑中改尺寸框或按 <span class="code">[</span> <span class="code">]</span>，光标圆立即变大 / 变小，落笔宽度与光标一致，尺寸框显示同步更新。</li>
+  <li>编辑中阈值、极性等其它面板控件置灰不可操作；退出编辑后原可用控件恢复可用，原本禁用的控件仍保持禁用。</li>
+  <li>编辑中切换检测工具（<span class="code">GetCurTool</span>）或切换图像：自动结束编辑（切换工具为提交、换图为回滚），掩膜不会串到别的工具。</li>
+  <li>反复进出编辑 10 次以上并缩放：退出后掩膜为红色且显示正常，操作不越来越慢。</li>
+</ol>
+
+<p class="h2">十、未包含项与后续方向</p>
+<ul>
+  <li><strong>整帧重绘的进一步优化</strong>：当前每帧重绘底图 + 掩膜，在 5MP 图像、30fps 下仍可能偏重。若实测偶有拖影或卡顿，下一步可做“底图缓存 + 仅重绘掩膜 / 光标区域”或鼠标光标所在局部区域重绘，归入 P2。</li>
+  <li><strong>独立“完成 / 重做”按钮</strong>：本次面板只放了撤销、清空；如需独立按钮，需要挪动已有控件腾位置。</li>
+  <li><strong>笔刷形状可选（圆 / 方）及尺寸记忆</strong>：当前固定圆形；如现场更习惯原来的方形手感，可加一个形状选项或把默认值调大后再固化默认。</li>
+  <li><strong>文字提示</strong>：P0 的 <span class="code">DispTextTemp</span> 保留在 <span class="code">HWndCtrl</span> 中但不再调用；若以后需要在图像上显示编辑提示，可直接复用。</li>
+</ul>
+
+<p class="h2">附录：关键新增接口一览</p>
+<table style="width:100%; border-collapse:collapse; margin-bottom:8pt;">
+  <tr><th style="width:32%;">接口</th><th style="width:16%;">所在类</th><th>用途</th></tr>
+  <tr><td class="code">WindowToImage(x, y, out row, out col)</td><td>HWndCtrl</td><td>掩膜编辑鼠标坐标入口：<span class="code">row = y; col = x</span>（<span class="code">e.X/e.Y</span> 已是图像坐标，实测修正）</td></tr>
+  <tr><td class="code">SetMaskOverlay(region, color)</td><td>HWndCtrl</td><td>替换式设置掩膜叠加层，始终只保留一份</td></tr>
+  <tr><td class="code">DispTextTemp(conten, color, row, col, size)</td><td>HWndCtrl</td><td>P0 遗留：只画字不写入叠加列表</td></tr>
+  <tr><td class="code">BeginPaintEdit(erase) / EndPaintEdit(commit)</td><td>HWindow_Final</td><td>进入 / 退出掩膜编辑模式（退出可提交或回滚）</td></tr>
+  <tr><td class="code">SetPaintTool(erase) / SetBrushDiameter(d)</td><td>HWindow_Final</td><td>切换当前工具 / 设置圆形笔刷直径（1~500）</td></tr>
+  <tr><td class="code">PaintUndo() / PaintRedo() / PaintClear() / PaintCancel()</td><td>HWindow_Final</td><td>撤销 / 重做 / 清空 / 取消回滚</td></tr>
+  <tr><td class="code">InPaintEditMode / PaintEraseMode / PaintCanUndo / PaintCanRedo / BrushDiameter</td><td>HWindow_Final</td><td>只读状态属性，供窗体同步界面</td></tr>
+  <tr><td class="code">PaintStateChanged / BrushDiameterChanged</td><td>HWindow_Final</td><td>事件：状态变化 / 笔刷直径变化</td></tr>
+  <tr><td class="code">GetPaintRegion() / SetPaintRegion(reg)</td><td>HWindow_Final</td><td>原掩膜读写接口（语义不变，Set 时若在编辑先退出）</td></tr>
+  <tr><td class="code">OnMaskToolButtonClick(erase) / OnPaintStateChanged() / OnBrushDiameterChanged(d) / SetMaskPanelOtherControlsEnabled(enabled)</td><td>4 个相机窗体</td><td>按钮统一入口 / 状态同步 / 尺寸回写 / 面板控件屏蔽</td></tr>
+</table>
+
+<p class="note">本文档仅记录 2026-12-20 掩膜涂抹 / 擦除功能 P0 + P1 的改动；同一日其它改动（空跑测高忽略、点胶按 Z=0 且不发点胶 IO）不在本文范围内。</p>
+
+</body>
+</html>

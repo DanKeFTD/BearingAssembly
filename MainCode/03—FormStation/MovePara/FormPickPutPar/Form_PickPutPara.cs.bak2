@@ -1,0 +1,571 @@
+﻿using MotionCardDll.YK;
+using System;
+using System.Drawing;
+using System.IO;
+using System.Windows.Forms;
+
+namespace AttachMachine
+{
+    /// <summary>
+    /// 「仓储料盘上下料参数」→ 取放料Z参数页。
+    ///
+    /// 版式与四个料仓页（Form_2SiloPara）保持完全一致：
+    ///   · 左侧「表头 / 数据 / 获取当前位置+写入」三行表格，点表头 = 让轴走到该位置，点"写入" = 取当前位置存进来；
+    ///   · 右侧嵌入「运动控制台」（Form_AxisControlDefine），用来选轴、点动、看当前坐标；
+    ///   · 右下角一个蓝色「保存」按钮。
+    ///
+    /// 【轴怎么对应】
+    /// 这几个 Z 参数在流程里还没有写死的轴映射，所以页面不替用户猜：
+    /// 先在右侧运动控制台的下拉框里选中要示教的轴（A/B 两侧搬运 Z1~Z4），
+    /// 再点对应参数下面的「写入」取当前位置；点表头则是让"当前选中的轴"走到该参数值。
+    /// 表头变绿表示当前选中轴就在该参数位置上（容差用轴自己的 m_AllowDeviation）。
+    ///
+    /// 【上料/下料拍照位】
+    /// 下面两块表是「三个吸嘴的下相机拍照位」：每侧 9 列 = 1~3 号吸嘴 × X/Y/Z，
+    /// 示教方式同上——先在右侧控制台选轴，再点对应格子下面的「写入」取当前位置；
+    /// 点表头（1号X 等）则是让当前选中的轴走到该数值。一个吸嘴的完整拍照位要分 X/Y/Z
+    /// 三次写入，因为页面不替用户猜哪支轴是 X、哪支是 Y。
+    ///
+    /// 参数对象：PickPutPara.cs 里的 APickPutPara / BPickPutPara（都是静态属性）。
+    /// 落盘位置：产品参数目录（CPath.TrayParaFolderPath）下的 PickPutPara.ini，
+    /// 与四个料仓页同一层——这几个 Z 是"抓手对准料盘/中转盘的高度"，
+    /// 换产品、换料盘都要重新示教，所以按产品存，不写进 MachineParameter。
+    /// </summary>
+    public partial class Form_PickPutPara : Form
+    {
+        #region 常量定义（替代魔法值，便于统一维护）
+        /// <summary>参数保存/读取成功提示时间（毫秒）</summary>
+        private const int SaveSuccessDelay = 700;
+        /// <summary>轴对象没给容差时的默认到位容差（mm）</summary>
+        private const double DefaultPosToleranceMm = 0.05;
+        #endregion
+
+        #region 依赖注入（解耦主窗体依赖）
+        private readonly Form_Main _mainForm;
+
+        /// <summary>嵌入的「运动控制台」（选轴/点动/当前坐标都由它负责）</summary>
+        private Form_AxisControlDefine _axisConsole;
+        #endregion
+
+        #region 构造
+        public Form_PickPutPara(Form_Main mainForm)
+        {
+            InitializeComponent();
+            _mainForm = mainForm;
+            InitAxisConsole();
+            MainData.UserLogSetForm += UseLevelSetForm;
+        }
+
+        /// <summary>设计器/通用嵌入用（与其它参数页保持一致）</summary>
+        public Form_PickPutPara()
+        {
+            InitializeComponent();
+            InitAxisConsole();
+        }
+        #endregion
+
+        #region 运动控制台
+        /// <summary>
+        /// 运动控制台里可选的轴：A/B 两侧搬运 Z1~Z4。
+        /// 取放料的这几个高度都挂在搬运 Z 上，具体哪支对哪个参数由操作员在下拉框里选，
+        /// 页面不写死映射（写错了会撞机，宁可让人看着选）。
+        /// </summary>
+        private static YKAxis[] PickPutAxisArry
+        {
+            get
+            {
+                return new YKAxis[]
+                {
+                    MainData.LeftCarryZ1, MainData.LeftCarryZ2, MainData.LeftCarryZ3, MainData.LeftCarryZ4,
+                    MainData.RightCarryZ1, MainData.RightCarryZ2, MainData.RightCarryZ3, MainData.RightCarryZ4,
+                };
+            }
+        }
+
+        private void InitAxisConsole()
+        {
+            try
+            {
+                _axisConsole = new Form_AxisControlDefine(PickPutAxisArry);
+                _axisConsole.TopLevel = false;
+                _axisConsole.Parent = this;
+
+                panel_Axis.Controls.Clear();
+                panel_Axis.Controls.Add(_axisConsole);
+                _axisConsole.Location = new Point(0, 0);
+                _axisConsole.Show();
+            }
+            catch (Exception ex)
+            {
+                _mainForm?.ShowMessage($"运动控制台初始化失败：{ex.Message}", 0);
+            }
+        }
+
+        /// <summary>运动控制台当前选中的轴（没选为 null）</summary>
+        private YKAxis CurrentAxis
+        {
+            get { return _axisConsole == null ? null : _axisConsole.m_Axis; }
+        }
+        #endregion
+
+        #region 权限
+        public void UseLevelSetForm(int userLevel)
+        {
+            this.Enabled = userLevel == (int)User.UserLevelEnum.EquipEngineer
+                        || userLevel == (int)User.UserLevelEnum.Manager;
+        }
+        #endregion
+
+        #region UI 数据同步
+        private void Form_PickPutPara_Load(object sender, EventArgs e)
+        {
+            ShowParaToUI();
+        }
+
+        /// <summary>参数 → 界面</summary>
+        public void ShowParaToUI()
+        {
+            try
+            {
+                APickPutPara.EnsureArrays();
+
+                // A 侧
+                dinA_外壳取料Z.Value = APickPutPara.PickShellZ;
+                dinA_G2放料Z.Value = APickPutPara.PickG2Z;
+                dinA_G3放料Z.Value = APickPutPara.PickG3Z;
+                dinA_中转放料Z.Value = APickPutPara.TempG3PutZ;
+
+                // B 侧
+                dinB_中转取料Z.Value = BPickPutPara.TempG3PickZ;
+                dinB_G3放料Z.Value = BPickPutPara.G3PutZ;
+                dinB_成品放料Z.Value = BPickPutPara.ProPutZ;
+                dinB_盖子取料Z.Value = BPickPutPara.PickCapZ;
+
+                // 上料三个吸嘴的下相机拍照位（下标 0~2 = 1~3 号吸嘴）
+                dinFeed1X.Value = APickPutPara.FeedDownPhotoX[0];
+                dinFeed1Y.Value = APickPutPara.FeedDownPhotoY[0];
+                dinFeed1Z.Value = APickPutPara.FeedDownPhotoZ[0];
+                dinFeed2X.Value = APickPutPara.FeedDownPhotoX[1];
+                dinFeed2Y.Value = APickPutPara.FeedDownPhotoY[1];
+                dinFeed2Z.Value = APickPutPara.FeedDownPhotoZ[1];
+                dinFeed3X.Value = APickPutPara.FeedDownPhotoX[2];
+                dinFeed3Y.Value = APickPutPara.FeedDownPhotoY[2];
+                dinFeed3Z.Value = APickPutPara.FeedDownPhotoZ[2];
+
+                // 下料三个吸嘴的下相机拍照位
+                dinUnFeed1X.Value = APickPutPara.UnFeedDownPhotoX[0];
+                dinUnFeed1Y.Value = APickPutPara.UnFeedDownPhotoY[0];
+                dinUnFeed1Z.Value = APickPutPara.UnFeedDownPhotoZ[0];
+                dinUnFeed2X.Value = APickPutPara.UnFeedDownPhotoX[1];
+                dinUnFeed2Y.Value = APickPutPara.UnFeedDownPhotoY[1];
+                dinUnFeed2Z.Value = APickPutPara.UnFeedDownPhotoZ[1];
+                dinUnFeed3X.Value = APickPutPara.UnFeedDownPhotoX[2];
+                dinUnFeed3Y.Value = APickPutPara.UnFeedDownPhotoY[2];
+                dinUnFeed3Z.Value = APickPutPara.UnFeedDownPhotoZ[2];
+
+                txtName.Text = BPickPutPara.M_Name;
+
+                string strPath = PickPutParaFile.GetPath(CPath.TrayParaFolderPath);
+                lblPath.Text = "参数文件：" + (string.IsNullOrEmpty(strPath) ? "（未加载产品）" : strPath);
+            }
+            catch (Exception ex)
+            {
+                _mainForm?.ShowMessage($"取放料Z参数显示出错：{ex.Message}", 0);
+            }
+        }
+
+        /// <summary>界面 → 参数（变更写修改记录）</summary>
+        public void GetParaFromUI()
+        {
+            // A 侧
+            RecordParamChange("取放料—外壳取料Z", APickPutPara.PickShellZ, (double)dinA_外壳取料Z.Value,
+                val => APickPutPara.PickShellZ = val);
+            RecordParamChange("取放料—G2放料Z", APickPutPara.PickG2Z, (double)dinA_G2放料Z.Value,
+                val => APickPutPara.PickG2Z = val);
+            RecordParamChange("取放料—G3放料Z(A侧)", APickPutPara.PickG3Z, (double)dinA_G3放料Z.Value,
+                val => APickPutPara.PickG3Z = val);
+            RecordParamChange("取放料—中转放料Z", APickPutPara.TempG3PutZ, (double)dinA_中转放料Z.Value,
+                val => APickPutPara.TempG3PutZ = val);
+
+            // B 侧
+            RecordParamChange("取放料—中转取料Z", BPickPutPara.TempG3PickZ, (double)dinB_中转取料Z.Value,
+                val => BPickPutPara.TempG3PickZ = val);
+            RecordParamChange("取放料—G3放料Z(B侧)", BPickPutPara.G3PutZ, (double)dinB_G3放料Z.Value,
+                val => BPickPutPara.G3PutZ = val);
+            RecordParamChange("取放料—成品放料Z", BPickPutPara.ProPutZ, (double)dinB_成品放料Z.Value,
+                val => BPickPutPara.ProPutZ = val);
+            RecordParamChange("取放料—盖子取料Z", BPickPutPara.PickCapZ, (double)dinB_盖子取料Z.Value,
+                val => BPickPutPara.PickCapZ = val);
+
+            // 参数名
+            if (txtName.Text != BPickPutPara.M_Name)
+            {
+                _mainForm?.AddModifyRecord("取放料—参数名", BPickPutPara.M_Name, txtName.Text);
+                BPickPutPara.M_Name = txtName.Text;
+            }
+
+            // 上料/下料三个吸嘴的下相机拍照位（数组参数）
+            GetPhotoParaFromUI();
+        }
+
+        /// <summary>
+        /// 拍照位这类数组参数：按下标写回，值没变就不记变更（与标量参数同一套口径）。
+        /// </summary>
+        private void RecordArrayChange(string paramName, double[] arValue, int index, double newVal)
+        {
+            if (Math.Abs(arValue[index] - newVal) > 0.000001)
+            {
+                _mainForm?.AddModifyRecord(paramName, arValue[index].ToString("0.000"), newVal.ToString("0.000"));
+                arValue[index] = newVal;
+            }
+        }
+
+        /// <summary>界面 → 拍照位数组（上料/下料各 3 个吸嘴，每个 X/Y/Z）</summary>
+        private void GetPhotoParaFromUI()
+        {
+            APickPutPara.EnsureArrays();
+
+            // 上料
+            RecordArrayChange("取放料—上料1号拍照X", APickPutPara.FeedDownPhotoX, 0, (double)dinFeed1X.Value);
+            RecordArrayChange("取放料—上料1号拍照Y", APickPutPara.FeedDownPhotoY, 0, (double)dinFeed1Y.Value);
+            RecordArrayChange("取放料—上料1号拍照Z", APickPutPara.FeedDownPhotoZ, 0, (double)dinFeed1Z.Value);
+            RecordArrayChange("取放料—上料2号拍照X", APickPutPara.FeedDownPhotoX, 1, (double)dinFeed2X.Value);
+            RecordArrayChange("取放料—上料2号拍照Y", APickPutPara.FeedDownPhotoY, 1, (double)dinFeed2Y.Value);
+            RecordArrayChange("取放料—上料2号拍照Z", APickPutPara.FeedDownPhotoZ, 1, (double)dinFeed2Z.Value);
+            RecordArrayChange("取放料—上料3号拍照X", APickPutPara.FeedDownPhotoX, 2, (double)dinFeed3X.Value);
+            RecordArrayChange("取放料—上料3号拍照Y", APickPutPara.FeedDownPhotoY, 2, (double)dinFeed3Y.Value);
+            RecordArrayChange("取放料—上料3号拍照Z", APickPutPara.FeedDownPhotoZ, 2, (double)dinFeed3Z.Value);
+
+            // 下料
+            RecordArrayChange("取放料—下料1号拍照X", APickPutPara.UnFeedDownPhotoX, 0, (double)dinUnFeed1X.Value);
+            RecordArrayChange("取放料—下料1号拍照Y", APickPutPara.UnFeedDownPhotoY, 0, (double)dinUnFeed1Y.Value);
+            RecordArrayChange("取放料—下料1号拍照Z", APickPutPara.UnFeedDownPhotoZ, 0, (double)dinUnFeed1Z.Value);
+            RecordArrayChange("取放料—下料2号拍照X", APickPutPara.UnFeedDownPhotoX, 1, (double)dinUnFeed2X.Value);
+            RecordArrayChange("取放料—下料2号拍照Y", APickPutPara.UnFeedDownPhotoY, 1, (double)dinUnFeed2Y.Value);
+            RecordArrayChange("取放料—下料2号拍照Z", APickPutPara.UnFeedDownPhotoZ, 1, (double)dinUnFeed2Z.Value);
+            RecordArrayChange("取放料—下料3号拍照X", APickPutPara.UnFeedDownPhotoX, 2, (double)dinUnFeed3X.Value);
+            RecordArrayChange("取放料—下料3号拍照Y", APickPutPara.UnFeedDownPhotoY, 2, (double)dinUnFeed3Y.Value);
+            RecordArrayChange("取放料—下料3号拍照Z", APickPutPara.UnFeedDownPhotoZ, 2, (double)dinUnFeed3Z.Value);
+        }
+
+        /// <summary>记录参数变更并更新静态参数（与其它参数页一致）</summary>
+        private void RecordParamChange(string paramName, double oldVal, double newVal, Action<double> updateAction)
+        {
+            if (Math.Abs(oldVal - newVal) > 0.000001)
+            {
+                _mainForm?.AddModifyRecord(paramName, oldVal.ToString("0.000"), newVal.ToString("0.000"));
+                updateAction?.Invoke(newVal);
+            }
+        }
+        #endregion
+
+        #region 写入当前位置 / 点表头移动轴
+        /// <summary>
+        /// 通用：把「运动控制台里当前选中的轴」的位置写进指定参数框。
+        /// 与料仓页一致：只改界面数值，点「保存」才落盘。
+        /// </summary>
+        private void WriteAxisPosTo(DevComponents.Editors.DoubleInput din, string posDesc)
+        {
+            YKAxis axis = CurrentAxis;
+            if (axis == null)
+            {
+                _mainForm?.ShowMessage("请先在右侧「运动控制台」里选择要取位置的轴！", 0);
+                return;
+            }
+            if (!MainData.MotionCard0.m_bInitOK)
+            {
+                _mainForm?.ShowMessage("控制卡未连上，取不到轴当前位置！", 0);
+                return;
+            }
+
+            double dNow = axis.m_NowPosMm;
+            if (MessageBox.Show(OwnerWindow(),
+                    $"确认把【{posDesc}】更新为【{axis.m_strName}】的当前位置（{dNow:F3} mm）吗？\r\n（只改界面，点“保存”才写文件）",
+                    "位置更新确认", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes)
+            {
+                return;
+            }
+
+            din.Value = dNow;
+        }
+
+        /// <summary>
+        /// 通用：点表头 → 让「运动控制台里当前选中的轴」走到该参数值（与料仓页一致）。
+        /// </summary>
+        private void MoveSelectedAxisTo(DevComponents.Editors.DoubleInput din, string posDesc)
+        {
+            YKAxis axis = CurrentAxis;
+            if (axis == null)
+            {
+                _mainForm?.ShowMessage("请先在右侧「运动控制台」里选择要移动的轴！", 0);
+                return;
+            }
+            if (!BaseCondition()) return;
+
+            double dTar = (double)din.Value;
+            if (MessageBox.Show(OwnerWindow(),
+                    $"确定让【{axis.m_strName}】移动到【{posDesc}】（{dTar:F3} mm）？",
+                    "提示", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            {
+                return;
+            }
+
+            axis.MoveAbsPosBaseManual(dTar);
+        }
+
+        /// <summary>弹确认框用的 Owner（页面可能被嵌入，没有主窗体时退回活动窗口）</summary>
+        private IWin32Window OwnerWindow()
+        {
+            return (IWin32Window)_mainForm ?? Form.ActiveForm;
+        }
+
+        /// <summary>动轴前的安全条件（与料仓页一致：卡要连上、不能自动运行中）</summary>
+        private bool BaseCondition()
+        {
+            try
+            {
+                if (!MainData.MotionCard0.m_bInitOK)
+                {
+                    MessageBox.Show("控制卡未连上！", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information,
+                        MessageBoxDefaultButton.Button1, MessageBoxOptions.ServiceNotification);
+                    return false;
+                }
+                if (Logic.MachineRunStep == Logic.MachineStatus.AutoRun && !Logic.MachinePauseFlag)
+                {
+                    MessageBox.Show("设备正在自动运行中，无法进行此操作！", "提示");
+                    return false;
+                }
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+        #endregion
+
+        #region 表头点击（移动轴）
+        // A 侧
+        private void lblA_外壳取料Z_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinA_外壳取料Z, "外壳取料Z"); }
+        private void lblA_G2放料Z_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinA_G2放料Z, "G2放料Z"); }
+        private void lblA_G3放料Z_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinA_G3放料Z, "G3放料Z"); }
+        private void lblA_中转放料Z_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinA_中转放料Z, "中转放料Z"); }
+
+        // B 侧
+        private void lblB_中转取料Z_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinB_中转取料Z, "中转取料Z"); }
+        private void lblB_G3放料Z_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinB_G3放料Z, "G3放料Z"); }
+        private void lblB_成品放料Z_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinB_成品放料Z, "成品放料Z"); }
+        private void lblB_盖子取料Z_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinB_盖子取料Z, "盖子取料Z"); }
+        #endregion
+
+        #region 写入按钮（取当前位置）
+        // A 侧
+        private void btA_外壳取料Z_Click(object sender, EventArgs e) { WriteAxisPosTo(dinA_外壳取料Z, "外壳取料Z"); }
+        private void btA_G2放料Z_Click(object sender, EventArgs e) { WriteAxisPosTo(dinA_G2放料Z, "G2放料Z"); }
+        private void btA_G3放料Z_Click(object sender, EventArgs e) { WriteAxisPosTo(dinA_G3放料Z, "G3放料Z"); }
+        private void btA_中转放料Z_Click(object sender, EventArgs e) { WriteAxisPosTo(dinA_中转放料Z, "中转放料Z"); }
+
+        // B 侧
+        private void btB_中转取料Z_Click(object sender, EventArgs e) { WriteAxisPosTo(dinB_中转取料Z, "中转取料Z"); }
+        private void btB_G3放料Z_Click(object sender, EventArgs e) { WriteAxisPosTo(dinB_G3放料Z, "G3放料Z"); }
+        private void btB_成品放料Z_Click(object sender, EventArgs e) { WriteAxisPosTo(dinB_成品放料Z, "成品放料Z"); }
+        private void btB_盖子取料Z_Click(object sender, EventArgs e) { WriteAxisPosTo(dinB_盖子取料Z, "盖子取料Z"); }
+        #endregion
+
+        #region 拍照位表头点击（让选中的轴走到该拍照位）
+        // 上料
+        private void lblFeed1X_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinFeed1X, "上料1号拍照X"); }
+        private void lblFeed1Y_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinFeed1Y, "上料1号拍照Y"); }
+        private void lblFeed1Z_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinFeed1Z, "上料1号拍照Z"); }
+        private void lblFeed2X_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinFeed2X, "上料2号拍照X"); }
+        private void lblFeed2Y_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinFeed2Y, "上料2号拍照Y"); }
+        private void lblFeed2Z_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinFeed2Z, "上料2号拍照Z"); }
+        private void lblFeed3X_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinFeed3X, "上料3号拍照X"); }
+        private void lblFeed3Y_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinFeed3Y, "上料3号拍照Y"); }
+        private void lblFeed3Z_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinFeed3Z, "上料3号拍照Z"); }
+        // 下料
+        private void lblUnFeed1X_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinUnFeed1X, "下料1号拍照X"); }
+        private void lblUnFeed1Y_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinUnFeed1Y, "下料1号拍照Y"); }
+        private void lblUnFeed1Z_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinUnFeed1Z, "下料1号拍照Z"); }
+        private void lblUnFeed2X_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinUnFeed2X, "下料2号拍照X"); }
+        private void lblUnFeed2Y_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinUnFeed2Y, "下料2号拍照Y"); }
+        private void lblUnFeed2Z_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinUnFeed2Z, "下料2号拍照Z"); }
+        private void lblUnFeed3X_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinUnFeed3X, "下料3号拍照X"); }
+        private void lblUnFeed3Y_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinUnFeed3Y, "下料3号拍照Y"); }
+        private void lblUnFeed3Z_Click(object sender, EventArgs e) { MoveSelectedAxisTo(dinUnFeed3Z, "下料3号拍照Z"); }
+        #endregion
+
+        #region 拍照位写入按钮（取轴当前位置）
+        // 上料
+        private void btFeed1X_Click(object sender, EventArgs e) { WriteAxisPosTo(dinFeed1X, "上料1号拍照X"); }
+        private void btFeed1Y_Click(object sender, EventArgs e) { WriteAxisPosTo(dinFeed1Y, "上料1号拍照Y"); }
+        private void btFeed1Z_Click(object sender, EventArgs e) { WriteAxisPosTo(dinFeed1Z, "上料1号拍照Z"); }
+        private void btFeed2X_Click(object sender, EventArgs e) { WriteAxisPosTo(dinFeed2X, "上料2号拍照X"); }
+        private void btFeed2Y_Click(object sender, EventArgs e) { WriteAxisPosTo(dinFeed2Y, "上料2号拍照Y"); }
+        private void btFeed2Z_Click(object sender, EventArgs e) { WriteAxisPosTo(dinFeed2Z, "上料2号拍照Z"); }
+        private void btFeed3X_Click(object sender, EventArgs e) { WriteAxisPosTo(dinFeed3X, "上料3号拍照X"); }
+        private void btFeed3Y_Click(object sender, EventArgs e) { WriteAxisPosTo(dinFeed3Y, "上料3号拍照Y"); }
+        private void btFeed3Z_Click(object sender, EventArgs e) { WriteAxisPosTo(dinFeed3Z, "上料3号拍照Z"); }
+        // 下料
+        private void btUnFeed1X_Click(object sender, EventArgs e) { WriteAxisPosTo(dinUnFeed1X, "下料1号拍照X"); }
+        private void btUnFeed1Y_Click(object sender, EventArgs e) { WriteAxisPosTo(dinUnFeed1Y, "下料1号拍照Y"); }
+        private void btUnFeed1Z_Click(object sender, EventArgs e) { WriteAxisPosTo(dinUnFeed1Z, "下料1号拍照Z"); }
+        private void btUnFeed2X_Click(object sender, EventArgs e) { WriteAxisPosTo(dinUnFeed2X, "下料2号拍照X"); }
+        private void btUnFeed2Y_Click(object sender, EventArgs e) { WriteAxisPosTo(dinUnFeed2Y, "下料2号拍照Y"); }
+        private void btUnFeed2Z_Click(object sender, EventArgs e) { WriteAxisPosTo(dinUnFeed2Z, "下料2号拍照Z"); }
+        private void btUnFeed3X_Click(object sender, EventArgs e) { WriteAxisPosTo(dinUnFeed3X, "下料3号拍照X"); }
+        private void btUnFeed3Y_Click(object sender, EventArgs e) { WriteAxisPosTo(dinUnFeed3Y, "下料3号拍照Y"); }
+        private void btUnFeed3Z_Click(object sender, EventArgs e) { WriteAxisPosTo(dinUnFeed3Z, "下料3号拍照Z"); }
+        #endregion
+
+        #region 到位高亮（当前选中轴在该参数位置上就变绿）
+        private void timer1_Tick(object sender, EventArgs e)
+        {
+            try
+            {
+                if (!MainData.MotionCard0.m_bInitOK) return;
+                ShowInPosState();
+            }
+            catch
+            {
+                // 控制卡/轴未就绪时忽略，等下一个周期
+            }
+        }
+
+        private void ShowInPosState()
+        {
+            YKAxis axis = CurrentAxis;
+            bool bHasAxis = axis != null;
+
+            SetLabelInPos(lblA_外壳取料Z, bHasAxis && IsAxisAt(axis, (double)dinA_外壳取料Z.Value));
+            SetLabelInPos(lblA_G2放料Z, bHasAxis && IsAxisAt(axis, (double)dinA_G2放料Z.Value));
+            SetLabelInPos(lblA_G3放料Z, bHasAxis && IsAxisAt(axis, (double)dinA_G3放料Z.Value));
+            SetLabelInPos(lblA_中转放料Z, bHasAxis && IsAxisAt(axis, (double)dinA_中转放料Z.Value));
+
+            SetLabelInPos(lblB_中转取料Z, bHasAxis && IsAxisAt(axis, (double)dinB_中转取料Z.Value));
+            SetLabelInPos(lblB_G3放料Z, bHasAxis && IsAxisAt(axis, (double)dinB_G3放料Z.Value));
+            SetLabelInPos(lblB_成品放料Z, bHasAxis && IsAxisAt(axis, (double)dinB_成品放料Z.Value));
+            SetLabelInPos(lblB_盖子取料Z, bHasAxis && IsAxisAt(axis, (double)dinB_盖子取料Z.Value));
+
+            // 上料三个吸嘴的拍照位
+            SetLabelInPos(lblFeed1X, bHasAxis && IsAxisAt(axis, (double)dinFeed1X.Value));
+            SetLabelInPos(lblFeed1Y, bHasAxis && IsAxisAt(axis, (double)dinFeed1Y.Value));
+            SetLabelInPos(lblFeed1Z, bHasAxis && IsAxisAt(axis, (double)dinFeed1Z.Value));
+            SetLabelInPos(lblFeed2X, bHasAxis && IsAxisAt(axis, (double)dinFeed2X.Value));
+            SetLabelInPos(lblFeed2Y, bHasAxis && IsAxisAt(axis, (double)dinFeed2Y.Value));
+            SetLabelInPos(lblFeed2Z, bHasAxis && IsAxisAt(axis, (double)dinFeed2Z.Value));
+            SetLabelInPos(lblFeed3X, bHasAxis && IsAxisAt(axis, (double)dinFeed3X.Value));
+            SetLabelInPos(lblFeed3Y, bHasAxis && IsAxisAt(axis, (double)dinFeed3Y.Value));
+            SetLabelInPos(lblFeed3Z, bHasAxis && IsAxisAt(axis, (double)dinFeed3Z.Value));
+
+            // 下料三个吸嘴的拍照位
+            SetLabelInPos(lblUnFeed1X, bHasAxis && IsAxisAt(axis, (double)dinUnFeed1X.Value));
+            SetLabelInPos(lblUnFeed1Y, bHasAxis && IsAxisAt(axis, (double)dinUnFeed1Y.Value));
+            SetLabelInPos(lblUnFeed1Z, bHasAxis && IsAxisAt(axis, (double)dinUnFeed1Z.Value));
+            SetLabelInPos(lblUnFeed2X, bHasAxis && IsAxisAt(axis, (double)dinUnFeed2X.Value));
+            SetLabelInPos(lblUnFeed2Y, bHasAxis && IsAxisAt(axis, (double)dinUnFeed2Y.Value));
+            SetLabelInPos(lblUnFeed2Z, bHasAxis && IsAxisAt(axis, (double)dinUnFeed2Z.Value));
+            SetLabelInPos(lblUnFeed3X, bHasAxis && IsAxisAt(axis, (double)dinUnFeed3X.Value));
+            SetLabelInPos(lblUnFeed3Y, bHasAxis && IsAxisAt(axis, (double)dinUnFeed3Y.Value));
+            SetLabelInPos(lblUnFeed3Z, bHasAxis && IsAxisAt(axis, (double)dinUnFeed3Z.Value));
+        }
+
+        /// <summary>轴是否停在该位置（容差优先用轴自己的 m_AllowDeviation）</summary>
+        private static bool IsAxisAt(YKAxis axis, double tarPos)
+        {
+            if (axis == null) return false;
+
+            double tol = axis.m_AllowDeviation > 0 ? axis.m_AllowDeviation : DefaultPosToleranceMm;
+            return Math.Abs(axis.m_NowPosMm - tarPos) <= tol;
+        }
+
+        private static void SetLabelInPos(DevComponents.DotNetBar.LabelX lbl, bool bInPos)
+        {
+            if (lbl == null) return;
+
+            Color back = bInPos ? Color.LightGreen : Color.Transparent;
+            if (lbl.BackColor != back)
+            {
+                lbl.BackColor = back;
+            }
+        }
+        #endregion
+
+        #region 保存 / 读取 / 恢复默认
+        /// <summary>这几个参数按产品存，没加载产品就无从读写</summary>
+        private bool CheckProductLoaded()
+        {
+            if (string.IsNullOrWhiteSpace(CPath.TrayParaFolderPath))
+            {
+                _mainForm?.ShowMessage("未加载产品，无法读写料盘取放料参数！", 0);
+                return false;
+            }
+            return true;
+        }
+
+        private void btnSave_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                if (!CheckProductLoaded()) return;
+
+                GetParaFromUI();
+                if (!PickPutParaFile.Write(CPath.TrayParaFolderPath))
+                {
+                    _mainForm?.ShowMessage("参数保存失败，详见日志！", 0);
+                    return;
+                }
+
+                ShowParaToUI();
+                C_MessageBoxTimeOut.Show("参数保存成功", "提示", SaveSuccessDelay);
+            }
+            catch (Exception ex)
+            {
+                _mainForm?.ShowMessage($"参数保存失败：{ex.Message}", 0);
+            }
+        }
+
+        private void btnRead_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                if (!CheckProductLoaded()) return;
+
+                string strPath = PickPutParaFile.GetPath(CPath.TrayParaFolderPath);
+                if (!File.Exists(strPath))
+                {
+                    _mainForm?.ShowMessage("参数文件不存在，当前产品还没有保存过取放料参数！", 0);
+                    return;
+                }
+
+                if (!PickPutParaFile.Read(CPath.TrayParaFolderPath))
+                {
+                    _mainForm?.ShowMessage("参数读取失败，详见日志！", 0);
+                    return;
+                }
+
+                ShowParaToUI();
+                C_MessageBoxTimeOut.Show("参数读取成功", "提示", SaveSuccessDelay);
+            }
+            catch (Exception ex)
+            {
+                _mainForm?.ShowMessage($"参数读取失败：{ex.Message}", 0);
+            }
+        }
+
+        private void btnDefault_Click(object sender, EventArgs e)
+        {
+            if (MessageBox.Show(OwnerWindow(),
+                    "确定把界面上的取放料Z参数全部恢复为默认值(0)吗？\r\n（只改界面，点“保存”才会写文件）",
+                    "恢复默认值", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            {
+                return;
+            }
+
+            APickPutPara.SetDefault();
+            BPickPutPara.SetDefault();
+            ShowParaToUI();
+        }
+        #endregion
+    }
+}

@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>针头对针 XY 找中心 搜寻细节说明（2026-12-27 恢复二分法）</title>
+<style>
+  :root{
+    --ink:#1f2328; --sub:#57606a; --line:#d8dee4; --bg:#f6f8fa;
+    --accent:#0969da; --warn:#9a6700; --warnbg:#fff8c5; --ok:#1a7f37; --okbg:#dafbe1;
+    --codebg:#f6f8fa;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; padding:36px 20px 64px; background:#fff; color:var(--ink);
+    font:15px/1.75 "Microsoft YaHei","PingFang SC","Segoe UI",sans-serif;
+  }
+  .wrap{max-width:1020px; margin:0 auto;}
+  h1{font-size:25px; margin:0 0 6px; letter-spacing:.3px;}
+  .meta{color:var(--sub); font-size:13px; margin-bottom:22px;}
+  .meta span{margin-right:18px; white-space:nowrap;}
+  h2{font-size:19px; margin:36px 0 12px; padding-left:10px; border-left:4px solid var(--accent); line-height:1.3;}
+  h3{font-size:16px; margin:22px 0 8px;}
+  h4{font-size:14.5px; margin:16px 0 6px;}
+  p{margin:8px 0;}
+  ul,ol{margin:8px 0; padding-left:24px;}
+  li{margin:4px 0;}
+  code{
+    font-family:Consolas,"Cascadia Mono",Menlo,monospace; font-size:13px;
+    background:var(--codebg); border:1px solid #eaeef2; border-radius:4px; padding:1px 5px;
+  }
+  pre{
+    background:var(--codebg); border:1px solid var(--line); border-radius:6px;
+    padding:12px 14px; overflow-x:auto; margin:10px 0;
+    font:13px/1.6 Consolas,"Cascadia Mono",Menlo,monospace; color:#24292f;
+  }
+  pre code{background:none;border:none;padding:0;font-size:inherit;}
+  pre .c{color:#6e7781;}
+  pre .k{color:#cf222e;}
+  pre .b{color:#0550ae;}
+  .cmt{color:#6e7781;}
+  table{border-collapse:collapse; width:100%; margin:12px 0; font-size:14px;}
+  th,td{border:1px solid var(--line); padding:7px 10px; text-align:left; vertical-align:top;}
+  th{background:var(--bg); font-weight:600;}
+  tr:nth-child(even) td{background:#fbfcfd;}
+  .note{
+    background:var(--warnbg); border:1px solid #d4a72c66; border-left:4px solid #d4a72c;
+    border-radius:4px; padding:10px 14px; margin:12px 0; font-size:14px;
+  }
+  .okbox{background:var(--okbg); border:1px solid #4ac26b66; border-left:4px solid #4ac26b; border-radius:4px; padding:10px 14px; margin:12px 0; font-size:14px;}
+  .file{font-family:Consolas,monospace; font-size:13px; color:#0a3069; word-break:break-all;}
+  .num{color:var(--sub); font-size:12px;}
+  .toc{background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:12px 20px 12px 36px; font-size:14px;}
+  .toc a{color:var(--accent); text-decoration:none;}
+  .toc a:hover{text-decoration:underline;}
+  .grid{display:flex; gap:12px; flex-wrap:wrap; margin:10px 0;}
+  .card{flex:1 1 220px; border:1px solid var(--line); border-radius:6px; padding:10px 12px; background:#fff;}
+  .card b{color:#0a3069;}
+  .flow{display:flex; flex-wrap:wrap; align-items:stretch; gap:8px; margin:12px 0;}
+  .step{flex:1 1 128px; border:1px solid var(--line); border-radius:6px; padding:8px 10px; background:#fff; font-size:13px; position:relative;}
+  .step .no{display:inline-block; font-size:12px; color:#fff; background:#0969da; border-radius:3px; padding:0 6px; margin-right:4px;}
+  .step b{display:block; font-size:13.5px; margin:4px 0 2px;}
+  .step.s2 .no{background:#1a7f37;}
+  .step.s3 .no{background:#9a6700;}
+  .step.s4 .no{background:#8250df;}
+  .arrow{align-self:center; color:var(--sub); font-size:18px;}
+  .kv{display:grid; grid-template-columns:150px 1fr; gap:4px 10px; font-size:14px; margin:8px 0;}
+  .kv div:nth-child(odd){color:var(--sub);}
+  .foot{color:var(--sub); font-size:12px; margin-top:36px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>针头对针「XY 找中心」搜寻细节说明</h1>
+<div class="meta">
+  <span>日期：2026-12-27</span>
+  <span>项目：BearingAssembly（轴承组装机）</span>
+  <span>范围：A3 / A6 / B6 三个工位的对针流程（X、Y 两个方向的粗扫 → 二分精化 → 归中）</span>
+</div>
+
+<div class="toc">
+  <b>目录</b>
+  <ol>
+    <li><a href="#s1">本次做了什么（结论先说）</a></li>
+    <li><a href="#s2">对针流程全貌（步骤表）</a></li>
+    <li><a href="#s3">搜寻第 1 步：粗扫采样（Step10 ~ 13）</a></li>
+    <li><a href="#s4">搜寻第 2 步：找遮挡段 AlignFindRun（Step14 / 29）</a></li>
+    <li><a href="#s5">搜寻第 3 步：二分精化（Step15 ~ 17 / Step30 ~ 32）</a></li>
+    <li><a href="#s6">搜寻第 4 步：归中（Step18 ~ 19 / 33 ~ 34）</a></li>
+    <li><a href="#s7">找完 XY 之后：向上抬 Z 找针尖与收尾</a></li>
+    <li><a href="#s8">界面一键对针怎样驱动这套流程（ManualAlignWorker）</a></li>
+    <li><a href="#s9">参数表与现场 ini 实际值</a></li>
+    <li><a href="#s10">三个工位 / 两方向的结构对照（含行号）</a></li>
+    <li><a href="#s11">本次改动清单、回退方法与校验</a></li>
+  </ol>
+</div>
+
+<h2 id="s1">1. 本次做了什么（结论先说）</h2>
+<ul>
+  <li><b>2026-12-24</b> 曾把 X/Y 边界精化从「二分法」改成「小步精化」（从挡住点按 FineStep 往外一步步走，第一次不挡时取两点中点）。</li>
+  <li><b>2026-12-27（本次）</b> 按要求 <b>恢复二分法</b>：粗扫定位遮挡段 → 左右边界各自二分 → 边界中点 = 针尖中心。</li>
+  <li>改动只在两个文件：<span class="file">MainCode/08—MainLogicMotion/AutoRunProcess/RotateStationAutoProcess/NeedleAlign/MainProcess_NeedleAlign.cs</span> 与 <span class="file">…/NeedleAlign/NeedleAlign_Define.cs</span>。共 <b>6 处</b>（3 工位 × X/Y）初始化 + 6 段精化代码，加上文件头说明、段标题、枚举说明、状态字段、ClearScan。</li>
+  <li>按项目规矩：<b>12-24 的小步精化代码整段注释保留</b>（带 <code>//===== 2026-12-27 修改 … =====</code> 标记），原被注释的二分法代码恢复生效。恢复后「去掉注释的有效代码」与 12-24 改前的二分法版本<b>逐行比对 0 差异</b>。</li>
+  <li>界面说明文字（<span class="file">Form_NeedleAlignPara.cs</span> 的 <code>lblNote</code>、Designer 里的原理说明）原本写的就一直是“二分精化左右边界”，与恢复后的流程一致，<b>未改</b>。</li>
+  <li>本机没有 VS / MSBuild，<b>未编译</b>；已做 BOM / CRLF / 花括号配平 / 活动代码无旧字段残留等静态校验。需重新生成 <span class="file">x64\Debug\BearingAssembly.exe</span> 才生效。</li>
+</ul>
+
+<h2 id="s2">2. 对针流程全貌（步骤表）</h2>
+<p>三个工位各有一个同构的 <code>Logic_AutoA3NeedleAlign / Logic_AutoA6NeedleAlign / Logic_AutoB6NeedleAlign</code>，同一个时钟节拍反复调用（非阻塞状态机），靠各自的步骤变量 <code>g_AutoA3NeedleAlignStep</code> 等推进。每个周期只做当前步骤那一小件事，动作完成就 <code>AlignEnter</code> 进下一步。</p>
+
+<div class="flow">
+  <div class="step"><span class="no">Step0~6</span><b>准备</b>安全检查 → Z 抬安全高度 → XY 到对针位 → Z 降到对针下降位，确认光纤有信号</div>
+  <div class="arrow">→</div>
+  <div class="step s2"><span class="no">Step10~19</span><b>X 方向找中心</b>粗扫 → 找遮挡段 → 二分精化 → 归中</div>
+  <div class="arrow">→</div>
+  <div class="step s2"><span class="no">Step25~34</span><b>Y 方向找中心</b>同 X（只是换 Y 轴 / Y 光纤 / 步骤号）</div>
+  <div class="arrow">→</div>
+  <div class="step s3"><span class="no">Step35~37</span><b>找针尖 Z</b>两路光纤都脱离的那一抬</div>
+  <div class="arrow">→</div>
+  <div class="step s4"><span class="no">Step40~50</span><b>收尾/出结果</b>Z 抬回安全位 → 算基准/偏差</div>
+</div>
+<p>任何一步失败 → <code>AlignFail</code>（报警+日志）→ <code>Step60/61</code> 抬 Z 回安全位并 <code>ResultCode = DoneNG</code>；入口条件不满足（未示教）→ <code>AlignReject</code> 一根轴都不动。</p>
+
+<h3>X 方向步骤号明细（Y 方向除编号外完全同构）</h3>
+<table>
+  <tr><th>步骤</th><th>干什么</th><th>关键判断 / 动作</th></tr>
+  <tr><td>Step10</td><td>粗扫初始化</td><td><code>ScanStep = CoarseStep</code>（≤0 取 0.1）；<code>ScanLo = StartX − XSearchRange</code>；<code>ScanHi = StartX + XSearchRange</code>；<code>ScanPos = ScanLo</code>；<code>ClearScan()</code></td></tr>
+  <tr><td>Step11</td><td>移到当前采样点</td><td>等轴 <code>m_bNormalStop</code> → <code>MoveAbsPosBaseAuto(ScanPos)</code></td></tr>
+  <tr><td>Step12</td><td>采样</td><td>等停稳 且 <code>AlignInPos(轴, ScanPos, PosDeviation)</code> → <code>Poses.Add(ScanPos)</code>、<code>Trigs.Add(SensorX)</code>、<code>ScanIndex++</code></td></tr>
+  <tr><td>Step13</td><td>粗扫循环判断</td><td><code>next = ScanLo + ScanIndex × ScanStep</code>；<code>next &gt; ScanHi + 1e-9</code> → Step14，否则 <code>ScanPos = next</code> 回 Step11</td></tr>
+  <tr><td>Step14</td><td>找遮挡段 + 精化初始化</td><td><code>AlignFindRun(s, StartX, "X")</code> 取离标称最近的连续遮挡段 → <code>RunStart/RunEnd</code>；置 <code>RefineEdge=0, RefineIter=0, RefA=…, RefB=Poses[RunStart]</code> → Step15</td></tr>
+  <tr><td>Step15</td><td>二分：移动到区间中点</td><td>等停稳 → <code>RefMid = (RefA+RefB)/2</code> → <code>MoveAbsPosBaseAuto(RefMid)</code> → Step16</td></tr>
+  <tr><td>Step16</td><td>二分：读光纤缩区间</td><td>等到位 → 读 <code>SensorX</code>，按左/右边界规则收 <code>RefA</code> 或 <code>RefB</code> → <code>RefineIter++</code> → Step17</td></tr>
+  <tr><td>Step17</td><td>二分：收敛判断 / 切边界</td><td><code>|RefB−RefA| &gt; FineStep &amp;&amp; RefineIter &lt; RefineMaxIter</code> → 回 Step15；否则取 <code>edge=(RefA+RefB)/2</code>，左边界完切右边界，右边界完算 <code>Width/Center</code> → Step18</td></tr>
+  <tr><td>Step18</td><td>X 归中</td><td>等停稳 → <code>MoveAbsPosBaseAuto(Center)</code> → Step19</td></tr>
+  <tr><td>Step19</td><td>记录 X 结果</td><td>等到位 → <code>NeedleX = Center</code>、<code>NeedleWidthX = Width</code> → Step25（进 Y 方向）</td></tr>
+</table>
+
+<h2 id="s3">3. 搜寻第 1 步：粗扫采样（Step10 ~ 13）</h2>
+<p><b>目的：</b>不知道该方向针在哪，只能把「标称对针位置 ± 搜索范围」按粗扫步距逐点走一遍，记录每一点光纤是否被挡（<code>true = 挡住 = 针在这里</code>）。</p>
+
+<pre><code><span class="c">// Step10 初始化（A3 · X）</span>
+s.ScanStep = p.CoarseStep &gt; 0 ? p.CoarseStep : 0.1;
+s.ScanLo   = s.StartX - p.XSearchRange;
+s.ScanHi   = s.StartX + p.XSearchRange;
+s.ScanPos  = s.ScanLo;
+s.ClearScan();
+
+<span class="c">// Step12 每个点：到位后记两样东西</span>
+s.Poses.Add(s.ScanPos);          <span class="c">// 采样位置（下标 i 与 Trigs 一一对应）</span>
+s.Trigs.Add(A3SensorX);          <span class="c">// 该位置光纤是否被针挡住</span>
+s.ScanIndex++;
+
+<span class="c">// Step13 下一个采样点（按「下限 + 序号 × 步距」算，不是累加，避免浮点误差累积）</span>
+double next = s.ScanLo + s.ScanIndex * s.ScanStep;
+if (next &gt; s.ScanHi + 1e-9)  → Step14;   <span class="c">// 扫完了</span>
+else { s.ScanPos = next; → Step11; }     <span class="c">// 继续下一点</span></code></pre>
+
+<div class="grid">
+  <div class="card"><b>采样点数</b><br>默认 <code>XSearchRange=2</code>、<code>CoarseStep=0.1</code> → 区间 [StartX−2, StartX+2] 共 <b>41 个点</b>（k=0..40，<code>−2 + 0.1k</code>）。</div>
+  <div class="card"><b>“挡住”怎么算</b><br><code>A3SensorX = (光纤.Value != SensorReverse)</code>：常闭型光纤把 <code>SensorReverse</code> 置 1 即可整体取反，流程里不用改。</div>
+  <div class="card"><b>坐标基准</b><br>所有位置都用 <code>MoveAbsPosBaseAuto</code>（轴基坐标，mm），<code>StartX</code> 来自示教值 <code>AStaionPos.A3Glue.CalbNeedleX</code>。</div>
+</div>
+
+<div class="note">
+  <b>粗扫只解决“大概在哪”：</b>步距 0.1mm，只能知道针挡住的那一小格里有没有遮挡，边界精度最多 ±0.05mm，所以必须做下一步的边界精化。
+</div>
+
+<h2 id="s4">4. 搜寻第 2 步：找遮挡段 AlignFindRun（Step14 / 29）</h2>
+<p>粗扫结束后，<code>Trigs</code> 是一串 true/false。<code>AlignFindRun</code> 把所有<b>连续 true</b> 的段都找出来，每段用首尾采样点的中点算“段中心”，取<b>段中心离标称值（StartX/StartY）最近</b>的那段，输出首尾下标 <code>runStart / runEnd</code>。</p>
+
+<pre><code><span class="c">// 逐段扫描 Trigs</span>
+while (i &lt; s.Trigs.Count)
+{
+    if (!s.Trigs[i]) { i++; continue; }
+    int st = i;
+    while (i &lt; s.Trigs.Count &amp;&amp; s.Trigs[i]) i++;
+    int ed = i - 1;
+
+    double mid  = (s.Poses[st] + s.Poses[ed]) / 2;   <span class="c">// 这一段的中点</span>
+    double dist = Math.Abs(mid - nominal);
+    if (dist &lt; bestDist) { bestDist = dist; runStart = st; runEnd = ed; }
+}
+return runStart &gt;= 0;                                 <span class="c">// false → 调用方报“扫不到针”</span></code></pre>
+
+<table>
+  <tr><th>点</th><th>说明</th></tr>
+  <tr><td>为什么“取离标称最近的一段”</td><td>现场可能出现杂散遮挡（光纤抖动、别的零件挡光）导致粗扫里出现多段 true；用标称对针位做参照，避免选到旁边不相干的那段。</td></tr>
+  <tr><td>段只有 1 个点也正常</td><td>遮挡宽度（针径）比粗扫步距 0.1mm 小很常见（例如 0.08mm 宽 → 只有 1 个采样点落在遮挡里），<code>runStart == runEnd</code> 时二分照样能跑。</td></tr>
+  <tr><td>找不到任何遮挡段</td><td>Step14 里 <code>AlignFail(… "X 方向扫描范围内未检测到针（全程无遮挡）")</code> → Step60 抬 Z，DoneNG。处理办法：加大 <code>XSearchRange</code> / <code>YSearchRange</code>，或检查对针下降 Z 是否够深。</td></tr>
+  <tr><td>RunStart / RunEnd 后续用途</td><td>左边界区间起点用 <code>Poses[RunStart−1]</code>、<code>Poses[RunStart]</code>；右边界区间用 <code>Poses[RunEnd]</code>、<code>Poses[RunEnd+1]</code>。</td></tr>
+</table>
+
+<h2 id="s5">5. 搜寻第 3 步：二分精化（Step15 ~ 17 / Step30 ~ 32）</h2>
+<p><b>目标：</b>粗扫已经确定「<code>Poses[RunStart]</code> 一定挡住、它外面一格一定不挡」，边界（针的边缘）就在这两个位置之间。用二分法把这个区间一刀一刀对半缩小，直到区间宽度 ≤ <code>FineStep</code>，取区间中点作为边界。左右两条边界各做一遍，两条边界的中点平均就是针心。</p>
+
+<h3>5.1 用到的状态量（<code>NeedleAlignState</code>）</h3>
+<table>
+  <tr><th>字段</th><th>含义</th></tr>
+  <tr><td><code>RefineEdge</code></td><td><b>现在在找哪条边：0 = 左边界，1 = 右边界</b>（两条边共用同一套字段和同一组 Step15~17）</td></tr>
+  <tr><td><code>RefineIter</code></td><td>当前这条边已经二分的次数（每采一个中点 +1），到 <code>RefineMaxIter</code> 兜底停止</td></tr>
+  <tr><td><code>RefA / RefB</code></td><td>当前边界区间两端（<b>左边界：RefA = 不挡端、RefB = 挡端</b>；<b>右边界：RefA = 挡端、RefB = 不挡端</b>）</td></tr>
+  <tr><td><code>RefMid</code></td><td>本次二分中点 = (RefA + RefB) / 2，轴要走到这里读光纤</td></tr>
+  <tr><td><code>NegEdge / PosEdge</code></td><td>精化后的左边界 / 右边界</td></tr>
+  <tr><td><code>Width</code></td><td>遮挡宽度 = PosEdge − NegEdge</td></tr>
+  <tr><td><code>Center</code></td><td>针心 = (NegEdge + PosEdge) / 2</td></tr>
+  <tr><td><code>RunStart / RunEnd</code></td><td>粗扫遮挡段首尾下标（Step14 算出来），二分只用来取坐标准星</td></tr>
+</table>
+
+<h3>5.2 初始化（Step14 尾部）</h3>
+<pre><code>s.RefineEdge = 0;                                                              <span class="c">// 先找左边界</span>
+s.RefineIter = 0;
+s.RefA = s.RunStart &gt; 0 ? s.Poses[s.RunStart - 1] : s.Poses[s.RunStart] - s.ScanStep;  <span class="c">// 外面一格：不挡</span>
+s.RefB = s.Poses[s.RunStart];                                                  <span class="c">// 遮挡段第一点：挡住</span></code></pre>
+<p>左边界区间 = <b>[遮挡段前一点, 遮挡段首点]</b>。若遮挡段正好从第一个采样点开始（RunStart=0，没有“前一点”），就用 <code>Poses[RunStart] − ScanStep</code> 往左外推一格当不挡端。</p>
+
+<h3>5.3 Step15：走到中点；Step16：读光纤缩区间</h3>
+<pre><code><span class="c">// Step15：等轴停稳 → 取中点 → 走过去（每进一次 Step15 都是走一个新中点）</span>
+s.RefMid = (s.RefA + s.RefB) / 2;
+MainData.LeftDownGreaseX.MoveAbsPosBaseAuto(s.RefMid);
+→ Step16
+
+<span class="c">// Step16：等到位（m_bNormalStop 且 |实际-RefMid| ≤ PosDeviation）→ 读光纤</span>
+bool on = A3SensorX;
+if (s.RefineEdge == 0)          <span class="c">// 左边界：区间是 [不挡 | 挡]</span>
+{
+    if (on) s.RefB = s.RefMid;  <span class="c">// 中点也挡住 → 边界在左半边，把“挡端”收到中点</span>
+    else    s.RefA = s.RefMid;  <span class="c">// 中点不挡   → 边界在右半边，把“不挡端”收到中点</span>
+}
+else                            <span class="c">// 右边界：区间是 [挡 | 不挡]</span>
+{
+    if (on) s.RefA = s.RefMid;  <span class="c">// 中点挡住   → 边界在右半边，把“挡端”收到中点</span>
+    else    s.RefB = s.RefMid;  <span class="c">// 中点不挡   → 边界在左半边，把“不挡端”收到中点</span>
+}
+s.RefineIter++;
+→ Step17</code></pre>
+
+<h3>5.4 Step17：收敛判断 / 收边界 / 切到右边界</h3>
+<pre><code>double fine = p.FineStep &gt; 0 ? p.FineStep : 0.01;
+
+<span class="c">// 还没收敛：区间还比 FineStep 宽，且次数没到上限 → 回 Step15 再对半一次</span>
+if (Math.Abs(s.RefB - s.RefA) &gt; fine &amp;&amp; s.RefineIter &lt; p.RefineMaxIter)
+{
+    → Step15;
+}
+
+<span class="c">// 收敛（或者次数到了兜底停止）：取区间中点当边界</span>
+double edge = (s.RefA + s.RefB) / 2;
+
+if (s.RefineEdge == 0)          <span class="c">// 左边界完成 → 接着找右边界</span>
+{
+    s.NegEdge    = edge;
+    s.RefineEdge = 1;
+    s.RefineIter = 0;
+    s.RefA = s.Poses[s.RunEnd];                                  <span class="c">// 遮挡段最后一点：挡住</span>
+    s.RefB = s.RunEnd &lt; s.Poses.Count - 1
+           ? s.Poses[s.RunEnd + 1]                               <span class="c">// 后面一格：不挡</span>
+           : s.Poses[s.RunEnd] + s.ScanStep;                     <span class="c">// 已是最后一个点：按步距外推</span>
+    → Step15;                                                <span class="c">// 右边界区间 = [RunEnd, RunEnd+1]</span>
+}
+else                            <span class="c">// 右边界完成 → 得到左右边界和中心</span>
+{
+    s.PosEdge = edge;
+    s.Width   = s.PosEdge - s.NegEdge;
+    s.Center  = (s.NegEdge + s.PosEdge) / 2;
+    → Step18;                                                 <span class="c">// 去归中</span>
+}</code></pre>
+
+<div class="grid">
+  <div class="card"><b>收敛条件</b><br>区间宽 <code>|RefB−RefA|</code> ≤ <code>FineStep</code>（默认 0.01mm）<br><span class="cmt">或</span> 次数 ≥ <code>RefineMaxIter</code>（兜底：现场 A3 的 ini 是 5，A6/B6 是 24）</div>
+  <div class="card"><b>精度</b><br>收敛时取区间中点，所以边界误差 ≤ <code>FineStep / 2</code> = <b>0.005mm</b>（粗扫步距 0.1 → 精度提高约 10 倍）。</div>
+  <div class="card"><b>次数</b><br>0.1 的区间每次减半：0.1→0.05→0.025→0.0125→0.00625，<b>4 次</b>就 ≤ 0.01。每轴两条边 = 8 次移动 + 1 次归中。</div>
+</div>
+
+<h3>5.5 数值走查（默认参数 + 一个具体例子）</h3>
+<p>设 <code>StartX = 0</code>、<code>XSearchRange = 2</code>、<code>CoarseStep = 0.1</code>、<code>FineStep = 0.01</code>、<code>RefineMaxIter = 24</code>；真实遮挡区间为 <b>[−0.030, +0.050]</b>（针宽 0.08mm）。</p>
+<p><b>粗扫：</b>41 个点（<code>−2.0, −1.9, …, 0, …, +2.0</code>），只有下标 20（位置 <code>0.0</code>）被挡住 → <code>RunStart = RunEnd = 20</code>，<code>Poses[20] = 0.0</code>。</p>
+<p><b>左边界二分</b>（初始 <code>RefA=−0.100</code>、<code>RefB=0.000</code>，<code>RefineEdge=0</code>）：</p>
+<table>
+  <tr><th>次数</th><th>RefMid（走到的位置）</th><th>光纤</th><th>规则</th><th>RefA</th><th>RefB</th><th>区间宽</th></tr>
+  <tr><td>1</td><td>−0.050</td><td>不挡</td><td>RefA = RefMid</td><td>−0.050</td><td>0.000</td><td>0.050</td></tr>
+  <tr><td>2</td><td>−0.025</td><td>挡住</td><td>RefB = RefMid</td><td>−0.050</td><td>−0.025</td><td>0.025</td></tr>
+  <tr><td>3</td><td>−0.0375</td><td>不挡</td><td>RefA = RefMid</td><td>−0.0375</td><td>−0.025</td><td>0.0125</td></tr>
+  <tr><td>4</td><td>−0.03125</td><td>不挡</td><td>RefA = RefMid</td><td>−0.03125</td><td>−0.025</td><td>0.00625 ✓ ≤ 0.01</td></tr>
+</table>
+<p>4 次后收敛：<code>NegEdge = (−0.03125 + −0.025) / 2 = −0.028125</code>（真值 −0.030，差 0.0019）。</p>
+<p><b>右边界二分</b>（切到 <code>RefineEdge=1</code>，初始 <code>RefA=0.000</code>、<code>RefB=0.100</code>）：</p>
+<table>
+  <tr><th>次数</th><th>RefMid</th><th>光纤</th><th>规则</th><th>RefA</th><th>RefB</th><th>区间宽</th></tr>
+  <tr><td>1</td><td>+0.050</td><td>挡住</td><td>RefA = RefMid</td><td>0.050</td><td>0.100</td><td>0.050</td></tr>
+  <tr><td>2</td><td>+0.075</td><td>不挡</td><td>RefB = RefMid</td><td>0.050</td><td>0.075</td><td>0.025</td></tr>
+  <tr><td>3</td><td>+0.0625</td><td>不挡</td><td>RefB = RefMid</td><td>0.050</td><td>0.0625</td><td>0.0125</td></tr>
+  <tr><td>4</td><td>+0.05625</td><td>不挡</td><td>RefB = RefMid</td><td>0.050</td><td>0.05625</td><td>0.00625 ✓</td></tr>
+</table>
+<p>收敛：<code>PosEdge = (0.050 + 0.05625) / 2 = +0.053125</code>（真值 +0.050，差 0.0031）。<br>
+最终：<code>Width = 0.053125 − (−0.028125) = 0.08125</code>，<code>Center = 0.0125</code>（真值 0.010，误差 0.0025mm）。随后 Step18 把 X 轴移到 <code>Center = 0.0125</code> 归中。</p>
+
+<h3>5.6 和 12-24「小步精化」的差别（方便对照）</h3>
+<table>
+  <tr><th>项</th><th>二分法（本次恢复）</th><th>小步精化（12-24 ~ 12-27，已注释停用）</th></tr>
+  <tr><td>找边界方式</td><td>在已知“一挡一不挡”的区间里不断取中点，区间减半</td><td>从已知挡住的点向外按 <code>FineStep</code> 一步一步走，第一次不挡时取“上一个挡点 + 这个不挡点”的中点</td></tr>
+  <tr><td>每次移动</td><td>步长不固定（区间越分越小）</td><td>固定 <code>FineStep = 0.01</code></td></tr>
+  <tr><td>次数</td><td>≈ log2(CoarseStep/FineStep) = 4 次 / 边</td><td>粗扫步距 0.1 → 约 5~10 步 / 边（看边界离粗扫点多远），有 <code>ceil(ScanStep/FineStep)+2</code> 上限保护</td></tr>
+  <tr><td>精度</td><td>≤ FineStep/2（0.005）</td><td>≤ FineStep/2（0.005）</td></tr>
+  <tr><td>状态字段</td><td><code>RefineEdge / RefineIter / RefA / RefB / RefMid</code></td><td><code>FineDir / FinePos / FineLastOn / FineIter</code>（已注释）</td></tr>
+  <tr><td>步骤号</td><td>Step15 / 16 / 17（Y：30 / 31 / 32）</td><td>Step15 / 16（Step17 停用；Y：30 / 31，Step32 停用）</td></tr>
+</table>
+
+<h2 id="s6">6. 搜寻第 4 步：归中（Step18 ~ 19 / 33 ~ 34）</h2>
+<pre><code><span class="c">// Step18：等轴停稳 → 走到针心</span>
+if (MainData.LeftDownGreaseX.m_bNormalStop)
+{
+    MainData.LeftDownGreaseX.MoveAbsPosBaseAuto(s.Center);
+    → Step19;
+}
+
+<span class="c">// Step19：等到位 → 记录结果 → 切 Y 方向</span>
+if (MainData.LeftDownGreaseX.m_bNormalStop &amp;&amp; AlignInPos(MainData.LeftDownGreaseX, s.Center, p.PosDeviation))
+{
+    s.NeedleX      = s.Center;
+    s.NeedleWidthX = s.Width;
+    s.ScanAxis     = 1;
+    → Step25;          <span class="c">// 进 Y 方向找中心</span>
+}</code></pre>
+<p>Y 方向（Step25~34）与 X 完全同构，只是换成 Y 轴 / Y 光纤 / <code>StartY</code> / <code>YSearchRange</code> / 步骤号 +15，归中后写 <code>NeedleY</code>、<code>NeedleWidthY</code>，然后进 Step35。</p>
+
+<h2 id="s7">7. 找完 XY 之后：向上抬 Z 找针尖与收尾</h2>
+<p>XY 归中后针尖正好在两路光纤的交叉点上，此时两路都挡住。把 Z 一小步一小步往上抬（<code>ProbeStep</code>），直到两路光纤<b>都脱离</b>，用“上一处还挡”与“这一处已脱离”的中点当针尖 Z（二分思想同理，只是方向是往上按固定步长抬）。</p>
+<table>
+  <tr><th>步骤</th><th>做什么</th><th>细节</th></tr>
+  <tr><td>Step35</td><td>抬 Z 初始化</td><td><code>ZProbeStart = 当前 Z</code>、<code>ZProbeLastBlocked = 当前 Z</code>、<code>ZProbeCount = 0</code>；若此刻两路已全脱离（<code>AllOff</code>）直接取当前 Z 当针尖并警告（针尖可能本就高于光路）→ Step40</td></tr>
+  <tr><td>Step36</td><td>发下一步上抬</td><td><code>next = ZUpTarget(ZProbeStart, ProbeStep × (ZProbeCount+1))</code>；累计上抬超过 <code>MaxProbeDistance</code> → <code>AlignFail("向上抬 Z … 两路光纤仍未脱离")</code></td></tr>
+  <tr><td>Step37</td><td>到位读光纤</td><td>两路都脱离：<code>NeedleZ = (ZProbeLastBlocked + ZProbeTarget)/2</code> → Step40；否则 <code>ZProbeLastBlocked = ZProbeTarget; ZProbeCount++</code> → Step36</td></tr>
+  <tr><td>Step40 / 41</td><td>Z 回安全高度</td><td>等停稳 → <code>MoveAbsPosBaseAuto(SafeZ)</code> → 等 <code>InPosWaitS</code> → Step50</td></tr>
+  <tr><td>Step50</td><td>正常结束</td><td>首次（无基准）：本次 XYZ 直接存成基准并落盘，偏差 0；之后：<code>Offset = 本次 − 基准</code>，超 <code>OffsetTolerance</code> 只报警提示（<code>OutOfTolerance</code>）；<code>ResultCode = DoneOK</code>，步骤变量回 <code>StepWait</code></td></tr>
+  <tr><td>Step60 / 61</td><td>异常收尾</td><td>先等 Z 停（最多 2s）再抬回安全高度；到位或兜底 3s 后 <code>ResultCode = DoneNG</code>、步骤回 <code>StepWait</code></td></tr>
+</table>
+<p>整段流程每一步都有单步超时（<code>StepTimeoutS</code>，默认 15s；每次 <code>AlignEnter</code> 重置计时器，所以按“单个步骤状态”计超时）；整机暂停时原地保持且不计超时；整机停止走 Step60 收尾（手动模式下 <code>ManualMode=true</code> 不受整机停止标志影响）。</p>
+
+<h2 id="s8">8. 界面一键对针怎样驱动这套流程（ManualAlignWorker）</h2>
+<p>参数页 <span class="file">MainCode/03—FormStation/NeedlePara/Form_NeedleAlignPara.cs</span> 的【一键对针】不改流程本身，只负责把上面的 <code>Logic_AutoXxNeedleAlign()</code> 按节拍调起来并刷新界面：</p>
+<table>
+  <tr><th>方法</th><th>位置</th><th>作用</th></tr>
+  <tr><td><code>btn_Run_Click</code></td><td>1053</td><td>确认框 → 拦截重复点击（<code>_manualRunning</code> / 线程仍活着）→ <code>StartFlow()</code> → 置 <code>_manualRunning=true</code> → 禁用/启用按钮 → <code>new Thread(ManualAlignWorker)</code>（<code>IsBackground=true</code>）</td></tr>
+  <tr><td><code>StartFlow()</code></td><td>1174</td><td><code>_state.Reset()</code>（清结果和扫描缓存，不动基准）→ <code>ManualMode=true</code> → <code>ResultCode=Running</code> → <code>NeedlePara.SetStep(_station, Step0)</code></td></tr>
+  <tr><td><code>TickFlow()</code></td><td>1191</td><td>按当前工位调 <code>Logic_AutoA3/A6/B6NeedleAlign()</code> 一次</td></tr>
+  <tr><td><code>ManualAlignWorker()</code></td><td>1234</td><td>工作线程：<code>while(_manualRunning){ 保护判断 → TickFlow() → 步骤/耗时变化或每 100ms 用 PostUi 刷 lblStep/lblElapsed → ResultCode 还是 Running/Wait 则 Thread.Sleep(5) 继续；到 DoneOK/DoneNG 收尾退出 }</code>。异常/中止时清 <code>ManualMode</code> 并 <code>PostUi(ShowAlignFinished)</code></td></tr>
+  <tr><td><code>PostUi(Action)</code></td><td>1212</td><td>统一用 <code>BeginInvoke</code> 回 UI 线程，工作线程不直接碰控件</td></tr>
+  <tr><td><code>ShowAlignFinished</code></td><td>1326</td><td>UI 线程恢复按钮、写结果 OK/NG 与消息（偏差超差用橙红）</td></tr>
+  <tr><td><code>btn_Abort_Click</code></td><td>1114</td><td>不杀线程，只把步骤变量置 <code>Step60</code>，线程照常从当前步走到 Step60/61 收尾为 <code>DoneNG</code></td></tr>
+  <tr><td><code>CanSwitchStation()</code></td><td>1150</td><td>切换工位前拦截：<code>AlignBusy</code> 或线程在跑时不让切</td></tr>
+</table>
+<div class="note">
+  工作线程里还有一条保护：若发现 <code>Logic.MachineRunStep == AutoRun</code> 且流程没在空闲/收尾，则强制置 <code>Step60</code> 并提示“检测到自动运行，已强制中止手动对针”。
+</div>
+
+<h2 id="s9">9. 参数表与现场 ini 实际值</h2>
+<p>参数存 <span class="file">MachineParameter/NeedlePara.ini</span> 的 <code>[Align_A3] / [Align_A6] / [Align_B6]</code> 段，界面在「针头对针参数」页；下面是影响上面搜寻过程的参数（含 <code>x64\Debug\MachineParameter\NeedlePara.ini</code> 当前值）。</p>
+<table>
+  <tr><th>参数</th><th>界面控件</th><th>默认(代码)</th><th>ini 实际(A3 / A6 / B6)</th><th>作用</th></tr>
+  <tr><td><code>XSearchRange</code></td><td><code>numXRange</code></td><td>2</td><td>2 / 2 / 2</td><td>X 粗扫半范围 (±mm)。要包住针尖实际偏差，否则报“未检测到针”</td></tr>
+  <tr><td><code>YSearchRange</code></td><td><code>numYRange</code></td><td>2</td><td>2 / 2 / 2</td><td>Y 粗扫半范围 (±mm)</td></tr>
+  <tr><td><code>CoarseStep</code></td><td><code>numCoarse</code></td><td>0.1</td><td>0.1 / 0.1 / 0.1</td><td>粗扫步距；也决定采样点数 = 2×范围/步距 + 1</td></tr>
+  <tr><td><code>FineStep</code></td><td><code>numFine</code></td><td>0.01</td><td>0.01 / 0.01 / 0.01</td><td>二分收敛阈值：区间宽 ≤ 该值即停 → 边界精度 ≤ 该值/2</td></tr>
+  <tr><td><code>RefineMaxIter</code></td><td><code>numRefineIter</code></td><td>24</td><td><b>5</b> / 24 / 24</td><td>单边界二分次数上限（兜底）。0.1→0.01 只需 4 次，A3 的 5 也够；设 1~3 会提前停、精度降为 0.1/2ⁿ/2</td></tr>
+  <tr><td><code>PosDeviation</code></td><td><code>numPosDev</code></td><td>0.02</td><td>0.02 / 0.02 / 0.02</td><td>到位判定偏差：|反馈−目标| ≤ 该值才算“到位”才读光纤</td></tr>
+  <tr><td><code>InPosWaitS</code></td><td><code>numInPosWait</code></td><td>0.1</td><td>0.1 / 0.1 / 0.1</td><td>轴到位后等待稳定时间（降到对针位、收尾抬 Z 用）</td></tr>
+  <tr><td><code>StepTimeoutS</code></td><td><code>numStepTimeout</code></td><td>15</td><td>15 / 15 / 15</td><td>单步超时(秒)：某一步卡住超过该时间 → 报警 + Step60 收尾</td></tr>
+  <tr><td><code>SensorReverse</code></td><td><code>chkSensorReverse</code></td><td>false</td><td>0 / 0 / 0</td><td>光纤取反（常闭型置 true）；只在 <code>XxSensorX/Y</code> 里生效</td></tr>
+  <tr><td><code>CheckPosTaught</code></td><td>—</td><td>true</td><td>1 / 1 / 1</td><td>对针位置/下降 Z 未示教时拒绝动作（防撞针）</td></tr>
+  <tr><td><code>ProbeStep</code></td><td><code>numProbeStep</code></td><td>0.05</td><td><b>0.01</b> / 0.05 / 0.05</td><td>找针尖 Z 时每次上抬步距(mm)</td></tr>
+  <tr><td><code>MaxProbeDistance</code></td><td><code>numMaxProbe</code></td><td>10</td><td>10 / 10 / 10</td><td>找针尖最大上抬行程(mm)，超了报 NG</td></tr>
+  <tr><td><code>OffsetTolerance</code></td><td>基准/偏差面板 <code>numOffsetTol</code></td><td>0.05</td><td>0.05 / 0.05 / 0.05</td><td>本次 − 基准 的报警阈值（只提示不改基准）</td></tr>
+</table>
+<div class="note">
+  <b>A3 的 <code>RefineMaxIter=5</code>：</b>二分 0.1 区间到 0.01 需要 4 次，5 够用；如果以后把 <code>CoarseStep / FineStep</code> 调得比例更大（例如细步距 0.002），需要同步把 <code>RefineMaxIter</code> 调大到 <code>ceil(log2(CoarseStep/FineStep))+2</code> 以上，否则会因次数上限提前收敛。
+</div>
+
+<h2 id="s10">10. 三个工位 / 两方向的结构对照（含行号）</h2>
+<p>三个工位函数除“用哪组轴/光纤/示教位”外结构完全一致，同一段代码各出现 3 次，X、Y 各一份，共 6 份：</p>
+<table>
+  <tr><th>工位</th><th>轴（X/Y/Z）</th><th>光纤（X/Y）</th><th>示教位置</th><th>步骤变量 / 状态对象</th></tr>
+  <tr><td>A3 左下层涂脂针</td><td><code>LeftDownGreaseX / Y / Z</code></td><td><code>Input_左下层擦脂X对针 / Y对针</code></td><td><code>AStaionPos.A3Glue</code>（WaitZ / CalbNeedleX / CalbNeedleY / CalbNeedleZ）</td><td><code>g_AutoA3NeedleAlignStep</code> / <code>g_A3NeedleAlign</code></td></tr>
+  <tr><td>A6 左上层涂脂针</td><td><code>LeftUpGreaseX / Y / Z</code></td><td><code>Input_左上层擦脂X对针 / Y对针</code></td><td><code>AStaionPos.A6Grease</code></td><td><code>g_AutoA6NeedleAlignStep</code> / <code>g_A6NeedleAlign</code></td></tr>
+  <tr><td>B6 右点胶针</td><td><code>RightGlueX / Y / Z</code></td><td><code>Input_右点胶X对针 / Y对针</code></td><td><code>BStaionPos.B6Grease</code></td><td><code>g_AutoB6NeedleAlignStep</code> / <code>g_B6NeedleAlign</code></td></tr>
+</table>
+<p>行号对照（<span class="file">MainProcess_NeedleAlign.cs</span>，2026-12-27 改后行号）：</p>
+<table>
+  <tr><th>区块</th><th>A3（104 起）</th><th>A6（939 起）</th><th>B6（1782 起）</th></tr>
+  <tr><td>X：Step10 ~ 13（粗扫）</td><td>263 ~ 312</td><td>1106 ~ 1155</td><td>1949 ~ 1998</td></tr>
+  <tr><td>X：Step14（找遮挡段 + 二分初始化）</td><td>313</td><td>1156</td><td>1999</td></tr>
+  <tr><td>X：Step15 / 16 / 17（二分）</td><td>399 / 409 / 430</td><td>1242 / 1252 / 1273</td><td>2085 / 2095 / 2116</td></tr>
+  <tr><td>X：Step18 / 19（归中）</td><td>461 / 470</td><td>1304 / 1313</td><td>2147 / 2156</td></tr>
+  <tr><td>Y：Step25 ~ 28（粗扫）</td><td>486 ~ 535</td><td>1329 ~ 1378</td><td>2172 ~ 2221</td></tr>
+  <tr><td>Y：Step29（找遮挡段 + 二分初始化）</td><td>536</td><td>1379</td><td>2222</td></tr>
+  <tr><td>Y：Step30 / 31 / 32（二分）</td><td>622 / 632 / 653</td><td>1465 / 1475 / 1496</td><td>2308 / 2318 / 2339</td></tr>
+  <tr><td>Y：Step33 / 34（归中）</td><td>684 / 693</td><td>1527 / 1536</td><td>2370 / 2379</td></tr>
+  <tr><td>Z：Step35 ~ 37；收尾 Step40/41/50/60/61</td><td>709 / 731 / 752；774 / 783 / 791 / 856 / 866</td><td>1552 / 1574 / 1595；1617 / 1626 / 1634 / 1699 / 1709</td><td>2395 / 2417 / 2438；2460 / 2469 / 2477 / 2542 / 2552</td></tr>
+  <tr><td>公共辅助函数</td><td colspan="3"><code>AlignEnter</code> 2576、<code>AlignInPos</code> 2584、<code>AlignFindRun</code> 2593、<code>AlignFail</code> 2631、<code>AlignReject</code> 2645</td></tr>
+</table>
+<p><span class="file">NeedleAlign_Define.cs</span>：步骤枚举说明 73 ~ 79（X）与 89 ~ 95（Y）；<code>NeedleAlignState</code> 边界精化字段 160 ~ 177（<code>RefineEdge</code> 164、<code>RefMid</code> 168，小步字段 170 ~ 173 已注释）；<code>ClearScan()</code> 255 ~ 269（清 <code>RefineEdge / RefineIter</code>）。</p>
+
+<h2 id="s11">11. 本次改动清单、回退方法与校验</h2>
+<h3>11.1 改动清单</h3>
+<table>
+  <tr><th>文件</th><th>改动</th></tr>
+  <tr><td>MainProcess_NeedleAlign.cs</td><td>
+    ① 文件头说明 14 ~ 26 行：改为“恢复二分法”说明，12-24 小步说明原文保留；<br>
+    ② 段标题 6 处（X/Y × 3 工位）：“小步精化”改回“二分精化”，原注释保留；<br>
+    ③ Step14/Step29 尾部初始化 6 处：恢复 <code>RefineEdge/RefineIter/RefA/RefB</code>，小步的 <code>FineDir/FinePos/FineLastOn/FineIter</code> 注释保留；<br>
+    ④ Step15~17 / Step30~32 共 6 段：整段小步代码注释停用（<code>//</code> 前缀，带 2026-12-27 标记），原被注释的二分代码逐行取消注释恢复生效（含 Step17/Step32）。
+  </td></tr>
+  <tr><td>NeedleAlign_Define.cs</td><td>
+    ① 枚举 Step15/16/17、Step30/31/32 说明恢复（小步说明注释保留）；<br>
+    ② <code>NeedleAlignState</code> 恢复 <code>RefineEdge/RefineIter/RefA/RefB/RefMid</code> 字段，<code>FineDir/FinePos/FineLastOn/FineIter</code> 注释保留；<br>
+    ③ <code>ClearScan()</code> 恢复清 <code>RefineEdge/RefineIter</code>，小步字段的行注释保留。
+  </td></tr>
+  <tr><td>未改</td><td>对针步骤号、<code>Logic_AutoXxNeedleAlign</code> 状态机结构、参数类/ini 键、界面控件与说明文字、<code>NeedleAlign_Test.cs</code>、<code>ManualAlignWorker</code> 等均未动</td></tr>
+</table>
+<p>备份：<span class="file">.workbuddy/tmp/bak_binary_1227/</span>（改前两个文件）；补丁脚本：<span class="file">.workbuddy/tmp/patch_binary_1227.py</span>。</p>
+
+<h3>11.2 想回到“小步精化”怎么办</h3>
+<ol>
+  <li>或者直接用备份 <span class="file">.workbuddy/tmp/bak_binary_1227/</span> 覆盖这两个文件（= 12-24 ~ 12-27 的小步版）；</li>
+  <li>或者手工：把 6 处“整段注释的小步代码”取消注释、把对应的二分 case 注释；<code>NeedleAlign_Define.cs</code> 里把小步字段与枚举说明取消注释、二分字段注释。两处要同时改，只改一处会编译报字段不存在。</li>
+</ol>
+
+<h3>11.3 校验与提醒</h3>
+<div class="okbox">
+  已做：UTF-8 BOM + CRLF 校验（两文件均保持）；花括号/圆括号配平（去注释后均为 0）；活动代码已无 <code>FineDir/FinePos/FineLastOn/FineIter</code> 引用、<code>RefineEdge/RefineIter/RefMid/Step17</code> 均已有引用；新文件“去掉注释后的有效代码”与 12-24 改前的二分法版本逐行比对 <b>0 差异</b>；六个 block 的替换计数都是 6、枚举 2。
+</div>
+<div class="note">
+  <b>未编译验证：</b>本机没有 VS / MSBuild（缺 DevComponents / Halcon 等引用），<span class="file">x64\Debug\BearingAssembly.exe</span> 是旧 build，<b>需在开发机重新生成后才会生效</b>。建议现场首次跑【一键对针】时观察日志里 “A3对针 完成：针尖 X=… Y=… Z=…” 与遮挡宽度，确认中心值与之前小步法结果接近（差别应在 0.01mm 级以内）。
+</div>
+
+<div class="foot">文档生成：2026-12-27 · BearingAssembly 项目 · 对针搜寻细节（二分法恢复）</div>
+
+</div>
+</body>
+</html>

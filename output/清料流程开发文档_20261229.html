@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>清料（结束生产）流程 开发文档（2026-12-29）</title>
+<style>
+  :root{
+    --ink:#1f2328; --sub:#57606a; --line:#d8dee4; --bg:#f6f8fa;
+    --accent:#0969da; --warn:#9a6700; --warnbg:#fff8c5; --ok:#1a7f37; --okbg:#dafbe1;
+    --red:#cf222e; --redbg:#ffebe9; --codebg:#f6f8fa;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; padding:36px 20px 64px; background:#fff; color:var(--ink);
+    font:15px/1.78 "Microsoft YaHei","PingFang SC","Segoe UI",sans-serif;
+  }
+  .wrap{max-width:1040px; margin:0 auto;}
+  h1{font-size:25px; margin:0 0 6px; letter-spacing:.3px;}
+  .meta{color:var(--sub); font-size:13px; margin-bottom:18px;}
+  .meta span{margin-right:18px; white-space:nowrap;}
+  h2{font-size:19px; margin:36px 0 12px; padding-left:10px; border-left:4px solid var(--accent); line-height:1.3;}
+  h3{font-size:16px; margin:22px 0 8px;}
+  h4{font-size:14.5px; margin:16px 0 6px;}
+  p{margin:8px 0;}
+  ul,ol{margin:8px 0; padding-left:24px;}
+  li{margin:4px 0;}
+  code{
+    font-family:Consolas,"Cascadia Mono",Menlo,monospace; font-size:12.5px;
+    background:var(--codebg); border:1px solid #eaeef2; border-radius:4px; padding:1px 5px;
+  }
+  pre{
+    background:var(--codebg); border:1px solid var(--line); border-radius:6px;
+    padding:12px 14px; overflow-x:auto; margin:10px 0;
+    font:12.5px/1.62 Consolas,"Cascadia Mono",Menlo,monospace; color:#24292f;
+  }
+  pre code{background:none;border:none;padding:0;font-size:inherit;}
+  pre .cmt{color:#6e7781;}
+  table{border-collapse:collapse; width:100%; margin:12px 0; font-size:13.5px;}
+  th,td{border:1px solid var(--line); padding:7px 10px; text-align:left; vertical-align:top;}
+  th{background:var(--bg); font-weight:600; white-space:nowrap;}
+  tr:nth-child(even) td{background:#fbfcfd;}
+  .note{
+    background:var(--warnbg); border:1px solid #d4a72c66; border-left:4px solid #d4a72c;
+    border-radius:4px; padding:10px 14px; margin:12px 0; font-size:14px;
+  }
+  .okbox{background:var(--okbg); border:1px solid #4ac26b66; border-left:4px solid #4ac26b; border-radius:4px; padding:10px 14px; margin:12px 0; font-size:14px;}
+  .redbox{background:var(--redbg); border:1px solid #cf222e55; border-left:4px solid var(--red); border-radius:4px; padding:10px 14px; margin:12px 0; font-size:14px;}
+  .file{font-family:Consolas,monospace; font-size:12.5px; color:#0a3069; word-break:break-all;}
+  .toc{background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:12px 20px 12px 36px; font-size:14px;}
+  .toc a{color:var(--accent); text-decoration:none;}
+  .toc a:hover{text-decoration:underline;}
+  .grid{display:flex; gap:12px; flex-wrap:wrap; margin:10px 0;}
+  .card{flex:1 1 220px; border:1px solid var(--line); border-radius:6px; padding:10px 12px; background:#fff; font-size:13.5px;}
+  .card b{color:#0a3069;}
+  .flow{display:flex; flex-wrap:wrap; align-items:stretch; gap:8px; margin:12px 0;}
+  .step{flex:1 1 150px; border:1px solid var(--line); border-radius:6px; padding:8px 10px; background:#fff; font-size:13px; position:relative;}
+  .step b{display:block; color:#0a3069; margin-bottom:2px;}
+  .step .no{display:inline-block; background:var(--accent); color:#fff; border-radius:3px; font-size:11px; padding:0 5px; margin-bottom:4px;}
+  .step.gate{border-left:4px solid #d4a72c; background:#fffdf3;}
+  .tag{display:inline-block; font-size:11.5px; padding:0 6px; border-radius:3px; margin-right:4px;}
+  .t-new{background:#ddf4ff; color:#0550ae;}
+  .t-mod{background:#fff8c5; color:#7d4e00;}
+  .t-del{background:#ffebe9; color:#a40e26;}
+  .kv{font-size:13px; color:var(--sub);}
+  .foot{margin-top:40px; padding-top:12px; border-top:1px solid var(--line); color:var(--sub); font-size:12.5px;}
+  .num{color:var(--sub); font-size:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>清料（结束生产）流程 开发文档</h1>
+<div class="meta">
+  <span>项目：BearingAssembly（轴承组装机）</span>
+  <span>日期：2026-12-29</span>
+  <span>版本：V1.0</span>
+  <span>状态：已实现（未编译验证）</span>
+</div>
+
+<div class="toc">
+  <a href="#s1">1 概述</a> ·
+  <a href="#s2">2 现有基础与数据模型</a> ·
+  <a href="#s3">3 总体设计</a> ·
+  <a href="#s4">4 状态机与判定函数</a> ·
+  <a href="#s5">5 各模块改动明细</a> ·
+  <a href="#s6">6 典型场景走查</a> ·
+  <a href="#s7">7 边界条件与已知限制</a> ·
+  <a href="#s8">8 调试与验证</a> ·
+  <a href="#s9">9 变更清单 / 编译 / 回滚</a>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s1">1 概述</h2>
+
+<h3>1.1 需求口径（与现场确认一致）</h3>
+<ol>
+  <li>左转盘上料侧（A1 + 左料仓 0/1 + 左取料）在<b>最近的一次上料完成之后</b>就不再取料，清料结束时吸嘴/夹爪上不压料。</li>
+  <li>左转盘不再上料，但<b>转盘照常旋转</b>，空穴位工位自动空拍，A/B 两个转盘把在制品一路做完、排空。</li>
+  <li>B 转盘上料本来就跟随 A5 的状态（B1 只有 <code>TableA[5].Status &gt;= AStat.BallDone</code> 才上底盖/取 G3），A 排空后 B 自然停止上新料；双盘都空后，把 <b>4 个料仓（0 外壳 / 1 镜头 / 2 OK 成品 / 3 底盖）的上下料盘全部退还料仓</b>，清料（结束生产）自动结束。</li>
+  <li>清料结束后设备进入<b>待复位</b>（<code>Logic.MachineStatus.WaitHome</code>），需重新复位后才能再次启动。</li>
+  <li>触发入口：主界面（<code>Form_Auto_MainDisplay</code>）新增「清料」按钮。</li>
+</ol>
+
+<h3>1.2 设计原则</h3>
+<ul>
+  <li><b>不打断在途任务，只拦新任务</b>：A1 本轮上料、左取料当前子流程、已上到工作位的盘都让它做完再收尾，避免半途中断造成卡料或死锁。</li>
+  <li><b>不碰工位逻辑</b>：A3~A6、AtoB 交接、B1~B8、珠子供料、NG 盘、中转盘全部不改，靠「A1 停料 + B1 依赖 A5」自然排空。</li>
+  <li><b>复用现有通道</b>：清料标志复用 <code>Logic.MachineStopFlag</code>（主界面已据此显示“清料中”、亮绿灯）；退盘复用现成的 <code>SiloWork Step2/Step5/7</code> 与 <code>SiloFeed Step40/50</code> 还盘通道；收尾方式与高等级报警转待复位一致。</li>
+  <li><b>单一判断入口</b>：料仓冻结统一由 <code>IsSiloFrozenByClear(int)</code> 判定，其它模块只调用它，不另起标志。</li>
+  <li><b>按项目规矩改代码</b>：旧行一律注释保留，改动处加 <code>//===== 2026-12-29 … =====</code> 日期标记，修改说明写清“为什么”。</li>
+</ul>
+
+<h3>1.3 改动范围总览</h3>
+<div class="grid">
+  <div class="card"><b>新增 1 个文件</b><br><span class="file">MainProcess.AutoRun.6.ClearOut.cs</span><br>清料状态机 + 判定函数 + 枚举</div>
+  <div class="card"><b>修改 8 个文件</b><br>自动流程调用、复位、A1、节拍、左取料、SiloFeed、SiloWork、主显示界面</div>
+  <div class="card"><b>不改</b><br>工位逻辑、交接机、珠子供料、NG 盘、中转盘、各类参数 ini（<b>无新增参数键</b>）</div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s2">2 现有基础与数据模型</h2>
+
+<h3>2.1 信号链（已有结构，未改）</h3>
+<pre><code>主界面 btnClearOut_Click
+   └─ 校验：AutoRun 且未暂停、!MachineStopFlag
+   └─ 确认框 → Logic.StopOfSotfware = true
+          │
+MainProcess.cs 状态转换（约 644~661 行，原有代码）
+   ├─ AutoRun 分支 ：清 StopOfSotfware，置 Logic.MachineStopFlag = true
+   ├─ Homing 分支  ：清 StopOfSotfware，直接转 WaitHome
+   └─ EnableOpeButton(start:true, pause:true, stop:false, home:false)
+          │
+Form_Main.cs（约 1317~1327 行，原有代码）
+   └─ AutoRun &amp;&amp; MachineStopFlag &amp;&amp; !MachinePauseFlag → 状态标签显示“清料中”（黄字绿底、绿灯常亮）
+          │
+MainProcess.AutoRun.6.ClearOut.cs → Logic_AutoClearOut()   <b>【本次新增】</b></code></pre>
+
+<h3>2.2 转盘 / 工位 / 料仓</h3>
+<table>
+  <tr><th>对象</th><th>说明</th><th>清料相关</th></tr>
+  <tr><td><code>TableA[0..7]</code> / <code>TableB[0..7]</code></td><td>左右转盘 8 穴位状态（外壳已上 / G2G3 已装 / 钢球已装 / 涂脂完成 / 底盖翻转…）</td><td><code>TableA.AllEmpty()</code>、<code>TableB.AllEmpty()</code> 为排空判据之一</td></tr>
+  <tr><td>A1</td><td>左转盘上料工位，<code>Logic_AutoA1Load</code>，入口 <code>Step0</code> 查 <code>TableA[1].Status == PocketEmpty</code>；<code>Step1</code> 凑三件料（外壳 / G2 / G3）→ <code>Step40</code> 放完置 <code>TableA[1].Status = 1</code></td><td>唯一被拦的工位：清料且吸嘴无料 → 回 StepWait 不再开新轮次</td></tr>
+  <tr><td>左侧取料</td><td><code>Logic_ATrayPickMain</code>（<span class="file">MainProcess.AutoRun.3.LoadMat.cs</span>），Step0 判断三件料哪件缺、<code>AFeedTipPutReady</code> 为真时不下新任务</td><td>清料且 <code>!IsA1InLoadRound()</code> 时冻结在 Step0</td></tr>
+  <tr><td>料仓 0 / 1</td><td>外壳（<code>BoxTray</code>）、镜头 G2/G3 共用（<code>LensTray</code>），左</td><td>清料一开始即冻结（只还盘）</td></tr>
+  <tr><td>料仓 2 / 3</td><td>OK 成品（<code>OKProTray</code>）、底盖（<code>CapTray</code>），右</td><td>排空期间正常用；退盘阶段才冻结</td></tr>
+  <tr><td>右工位</td><td><code>Logic_BTrayMainWork</code>（底盖取料 / 成品下料）、<code>Logic_NGTrayFeedMainStep</code>、<code>Logic_BTipScanMain</code></td><td>不改；仅作为排空完成判据（不能还有成品在夹爪上、不能还在下料/放盘）</td></tr>
+  <tr><td>节拍机</td><td><code>Logic_AutoTakt</code>（<span class="file">MainProcess_RotaryStation_Logic.cs</span>），唯一决定转盘何时转动</td><td>只加一处：双盘全空 + 清料 → 原地不再空转 45°</td></tr>
+</table>
+
+<h3>2.3 料盘状态标志（退盘归一用到的字段）</h3>
+<table>
+  <tr><th>字段</th><th>含义</th><th>清料退盘阶段怎么用</th></tr>
+  <tr><td><code>Memory.CruWorkingPlate[i]</code></td><td>0 无盘，1 上盘在工作位，2 下盘在工作位</td><td>!=0 表示工作位有盘，置 <code>CruWorkingWrokDone[i]=true</code> 触发退盘</td></tr>
+  <tr><td><code>Memory.CruWorkingWrokDone[i]</code></td><td>工作盘“工作完成”，SiloWork Step0 据此转 Step2</td><td>Normalize 阶段强制置 true</td></tr>
+  <tr><td><code>Memory.UpPlateHaveMat[i]</code> / <code>UpPlateHaveWorkDone[i]</code></td><td>上盘在平台上 / 上盘工作完成</td><td>有盘且未完成 → 强制置 WorkDone → SiloFeed Step40 直接还盘</td></tr>
+  <tr><td><code>Memory.DownPlateHaveMat[i]</code> / <code>DownPlateHaveWorkDone[i]</code></td><td>下盘在平台上 / 下盘工作完成</td><td>同上 → Step50 还盘</td></tr>
+  <tr><td><code>Logic.MachineStopFlag</code></td><td>原“结束生产”标志（此前无任何流程读它）</td><td>本次直接作为清料模式总标志</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s3">3 总体设计</h2>
+
+<h3>3.1 流程总览</h3>
+<div class="flow">
+  <div class="step"><span class="no">触发</span><b>点击「清料」</b>校验 AutoRun / 未暂停 / 未清料 → 确认框 → <code>StopOfSotfware=true</code></div>
+  <div class="step"><span class="no">入口</span><b>StepWait → Step10</b>写日志 + 操作履历，启动两个计时器</div>
+  <div class="step"><span class="no">Step10</span><b>等排空</b>左仓 0/1 冻结、A1 不上新料；转盘继续把在制品做完；判空连续 1s → 下一阶段</div>
+  <div class="step"><span class="no">Step20</span><b>退盘还料</b>4 仓全部冻结；工作位盘置 WorkDone 走 SiloWork 退盘，平台盘直接置 WorkDone 走 SiloFeed 还盘</div>
+  <div class="step"><span class="no">Step30</span><b>收尾 → 待复位</b>清标志、<code>ResetAutoStep()</code>、<code>MachineRunStep=WaitHome</code></div>
+</div>
+
+<div class="flow">
+  <div class="step gate"><b>冻结范围</b>左仓 0/1：从清料开始一直冻结<br>右仓 2/3：Step20 起冻结</div>
+  <div class="step gate"><b>不动</b>工位逻辑 / 交接机 / 珠子供料 / NG 盘 / 中转盘 / 参数 ini</div>
+  <div class="step gate"><b>安全阀</b>排空等待 180s 只打状态快照日志，不报警、不中断</div>
+  <div class="step gate"><b>打断</b>急停 / 回零走 <code>ResetAutoStep()</code> → 清料状态回 StepWait</div>
+</div>
+
+<h3>3.2 状态机枚举</h3>
+<pre><code><span class="cmt">/// 清料（结束生产）状态机步骤 —— MainProcess.AutoRun.6.ClearOut.cs 末尾</span>
+public enum AutoClearStep
+{
+    StepWait        = -1,  <span class="cmt">// 空闲（未清料 / 已结束）</span>
+    Step10_Drain    = 10,  <span class="cmt">// 左仓冻结、A1 停止新上料 → 等 A/B 双盘排空</span>
+    Step20_ReturnTray = 20,<span class="cmt">// 冻结 4 个料仓 → 4 仓上下料盘全部退还料仓</span>
+    Step30_Finish   = 30,  <span class="cmt">// 收尾：清标志、复位步骤、进入待复位</span>
+}</code></pre>
+<p class="kv">状态变量：<code>public static AutoClearStep g_AutoClearStep = AutoClearStep.StepWait;</code>；在 <code>ResetAutoStep()</code> 中复位（回零 / 急停 / 清料结束三条路径都经过）。</p>
+
+<h3>3.3 主循环挂接点</h3>
+<p><span class="file">MainProcess.AutoRun.cs</span> 的 <code>AutoRunFuntion()</code> 末尾（第 63~64 行）：</p>
+<pre><code><span class="cmt">//===== 2026-12-29 新增：清料（结束生产）状态机（放最后跑，看的是本拍所有流程跑完后的状态）=====</span>
+Logic_AutoClearOut();            <span class="cmt">//清料流程：停左料 → 等排空 → 退 4 仓料盘 → 待复位</span></code></pre>
+<p>放在最后执行有两个原因：① 看的是本拍所有子流程（A1 / 取料 / SiloWork / SiloFeed / 转盘）都跑完之后的最新状态；② 冻结标志被其它模块读取时，本拍刚进入的新阶段（例如 Step20）下一拍即生效。状态机入口自身也做保护：<code>MachinePauseFlag</code> / 非 AutoRun / <code>!MachineStopFlag</code> 直接 return。</p>
+
+<!-- ============================================================ -->
+<h2 id="s4">4 状态机与判定函数</h2>
+
+<h3>4.1 StepWait（入口）</h3>
+<table>
+  <tr><th>动作</th><th>代码</th></tr>
+  <tr><td>日志</td><td><code>[清料] 收到清料信号：左工位停止上料，等待 A/B 转盘排空（左取料/A1 在途的这一轮照常做完）</code></td></tr>
+  <tr><td>操作履历</td><td><code>Form_Main.Instance().AddOperateRecond("设备开始清料（结束生产）！")</code></td></tr>
+  <tr><td>计时器</td><td><code>ClearDrainDoneTimer.ReSet()</code>、<code>ClearDrainTimeoutTimer.ReSet()</code>、<code>_bClearDrainTimeoutLogged=false</code></td></tr>
+  <tr><td>转状态</td><td><code>g_AutoClearStep = AutoClearStep.Step10_Drain</code></td></tr>
+</table>
+
+<h3>4.2 Step10_Drain：排空判定</h3>
+<p>调用 <code>IsClearDrainFinished()</code>，<b>连续满足 1.0s</b>（<code>ClearDrainDoneTimer.DelayS(1.0)</code>）才转 Step20；任意一项不满足即复位该计时器。</p>
+<table>
+  <tr><th>#</th><th>判据</th><th>说明</th></tr>
+  <tr><td>1</td><td><code>TableA.AllEmpty() &amp;&amp; TableB.AllEmpty()</code></td><td>双转盘 8 穴全空</td></tr>
+  <tr><td>2</td><td><code>AllStationsIdle()</code></td><td>全部工位（含交接机 / 中转盘分配）空闲</td></tr>
+  <tr><td>3</td><td><code>g_AutoTaktStep == AutoTaktStep.StepWait</code></td><td>节拍机在等待态（不再转位、不在交接闸门）</td></tr>
+  <tr><td>4</td><td><code>LeftTurntableR.m_bStop &amp;&amp; RightTurntableR.m_bStop</code></td><td>双转盘停稳</td></tr>
+  <tr><td>5</td><td><code>g_AutoTrayPickStep ∈ {Step0, None}</code></td><td>左取料已冻结在 Step0</td></tr>
+  <tr><td>6</td><td><code>!Memory.BUnloadGripHaveMat</code></td><td>右夹爪上没有成品没放掉（影响退盘）</td></tr>
+  <tr><td>7</td><td><code>g_AutoBTrayStep != AutoBTrayStep.Step10</code></td><td>右侧取料流程不在“取底盖”动作段</td></tr>
+  <tr><td>8</td><td><code>g_AutoBTrayUnloadStep ∈ {StepDone, None}</code></td><td>成品下料流程收尾</td></tr>
+  <tr><td>9</td><td><code>g_AutoProTrayPutStep ∈ {StepDone, None}</code></td><td>成品 / G3 放盘子流程收尾</td></tr>
+  <tr><td>10</td><td><code>AllCarryAxisStop() &amp;&amp; AllRightCarryStop()</code></td><td>左右搬运轴停稳</td></tr>
+</table>
+
+<div class="note">
+  <b>刻意不判入结束条件的量：</b><code>BLoadCapTipHaveMat</code>、<code>BG3TipHaveMat</code>、A 侧吸嘴余料。
+  这些“吸嘴上可能残留的单件”没有自动抛料通路，若判入会永久为 true 造成死等；真正影响退盘的是夹爪上的成品（第 6 项）。
+</div>
+
+<p><b>超时处理</b>：<code>ClearDrainTimeoutTimer.DelayS(180)</code> 到点且只打一次日志，输出 <code>节拍步骤 / A盘空 / B盘空 / 工位全空闲 / 左取料步骤 / B侧料盘步骤 / B搬运夹爪有料</code> 快照，供现场判断卡在哪，不报警不强制退出。</p>
+
+<h3>4.3 Step20_ReturnTray：退盘还料</h3>
+<p>每拍先执行 <code>NormalizeSiloPlateForReturn()</code>（幂等），再查 <code>IsClearReturnTrayDone()</code>。</p>
+<h4>4.3.1 状态归一 NormalizeSiloPlateForReturn（4 仓遍历 i = 0..3）</h4>
+<table>
+  <tr><th>判断</th><th>动作</th><th>后续由谁完成还盘</th></tr>
+  <tr><td><code>CruWorkingPlate[i] != 0</code> 且 <code>!CruWorkingWrokDone[i]</code></td><td>置 <code>CruWorkingWrokDone[i] = true</code>，打日志「工作位上盘/下盘置工作完成 → 退盘还料」</td><td><code>SiloWork</code> Step0→Step2→Step5（上盘回等待位）/ Step7（下盘回等待位），随后 <code>SiloFeed</code> Step40/50 还料</td></tr>
+  <tr><td><code>CruWorkingPlate[i]==0</code> 且 <code>g_AutoSiloWork[i]==Step0</code>，<code>UpPlateHaveMat[i] &amp;&amp; !UpPlateHaveWorkDone[i]</code></td><td>置 <code>UpPlateHaveWorkDone[i]=true</code></td><td><code>SiloFeed</code> WaitTaskStep2 → Step40 直接还盘（不再上工作位）</td></tr>
+  <tr><td>同上，下盘</td><td>置 <code>DownPlateHaveWorkDone[i]=true</code></td><td><code>SiloFeed</code> WaitTaskStep2 → Step50 直接还盘</td></tr>
+</table>
+<p class="kv">只在 <code>SiloWork==Step0</code> 时处理平台盘，避免在上下盘轴动作途中改标志造成中途误动作；若清料瞬间上盘动作正在 Step10/20 途中，则不打断，等它上到工作位把 <code>CruWorkingPlate</code> 置位后，下一拍由第 1 行接管退盘。</p>
+
+<h4>4.3.2 完成判据 IsClearReturnTrayDone()</h4>
+<table>
+  <tr><th>范围</th><th>判据</th></tr>
+  <tr><td>每仓 i = 0..3</td><td><code>CruWorkingPlate[i]==0</code>；<code>!UpPlateHaveMat[i] &amp;&amp; !UpPlateHaveWorkDone[i]</code>；<code>!DownPlateHaveMat[i] &amp;&amp; !DownPlateHaveWorkDone[i]</code>；<code>g_AutoSiloWork[i]==Step0</code>；<code>g_AutoSiloFeed[i] ∈ {WaitTaskStep2, Step0}</code>；<code>SiloZArry[i].m_bNormalStop</code>；<code>FeedUpYArry[i].m_bNormalStop &amp;&amp; FeedDownYArry[i].m_bNormalStop</code>；<code>Input_载板顶升原位[i].Value</code></td></tr>
+  <tr><td>整机</td><td><code>AllCarryAxisStop() &amp;&amp; AllRightCarryStop()</code></td></tr>
+</table>
+<p>全部满足即转 Step30。<b>未清任何 <code>LeftSiloFeedSignal / RightSiloFeedSignal</code></b>，下次启动无需重新按上料按钮。</p>
+
+<h3>4.4 Step30_Finish：收尾 → 待复位</h3>
+<pre><code>Logger : [清料] 清料完成：4 个料仓上下料盘已全部退还料仓，设备进入待复位状态
+履历   : 清料完成，设备进入待复位！
+
+Logic.StartOfSotfware  = false;
+Logic.PauseOfSotfware  = false;
+Logic.StopOfSotfware   = false;
+Logic.MachineStopFlag  = false;
+Logic.MachinePauseFlag = false;
+
+ResetAutoStep();                       <span class="cmt">// 全部自动步骤复位（含 g_AutoClearStep → StepWait）</span>
+
+Logic.MachineHomeDone = false;
+Logic.MachineRunStep  = Logic.MachineStatus.WaitHome;
+Form_Main.Instance().EnableOpeButton(start:false, pause:false, stop:false, home:false);</code></pre>
+<p class="kv">收尾方式与 MainProcess.cs 高等级报警转待复位（<code>MachineHomeDone=false</code> + <code>MachineRunStep=Arm</code> 那段）保持一致，只是状态落在 <code>WaitHome</code>。不走回零，轴位置保留。</p>
+
+<h3>4.5 冻结判定 IsSiloFrozenByClear(int SiloIndex)</h3>
+<pre><code>public static bool IsSiloFrozenByClear(int SiloIndex)
+{
+    if (!Logic.MachineStopFlag) return false;
+
+    if (SiloIndex == 0 || SiloIndex == 1) return true;
+
+    return g_AutoClearStep == AutoClearStep.Step20_ReturnTray
+        || g_AutoClearStep == AutoClearStep.Step30_Finish;
+}</code></pre>
+<p>冻结的含义（SiloFeed / SiloWork 的对应改法见第 5 章）：<b>不检层、不拉新盘、不把备好的盘送工作位、空仓不报警；只走还盘（Step40/50）与退盘（Step2→Step5/7）</b>。右仓在 Step10 期间不冻结，因为排空阶段 B 侧还要继续用底盖仓和成品仓。</p>
+
+<h3>4.6 辅助函数</h3>
+<table>
+  <tr><th>函数</th><th>实现</th><th>用途</th></tr>
+  <tr><td><code>IsA1NozzleHaveMat()</code></td><td><code>Memory.AFeedTipPutReady || AShellGapHaveMat || AG2TipHaveMat || AG3TipHaveMat</code></td><td>左搬运吸嘴/夹爪上是否已有取好的料</td></tr>
+  <tr><td><code>IsA1InLoadRound()</code></td><td><code>StepWait</code>→false；<code>Step0</code>→<code>IsA1NozzleHaveMat()</code>；其余→true</td><td>A1 是否有“一轮上料在途”；左取料据此决定清料时是否继续补料（防止 A1 卡在 Step1 死等）</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s5">5 各模块改动明细</h2>
+
+<h3>5.1 新增：MainProcess.AutoRun.6.ClearOut.cs <span class="tag t-new">新增</span></h3>
+<p><span class="file">MainCode/08—MainLogicMotion/AutoRunProcess/SiloFeedAutoProcess/MainProcess.AutoRun.6.ClearOut.cs</span>（256 行，UTF-8 BOM + CRLF）</p>
+<table>
+  <tr><th>行号</th><th>成员</th><th>可见性</th></tr>
+  <tr><td>27</td><td><code>g_AutoClearStep</code></td><td>public static</td></tr>
+  <tr><td>30 / 32 / 33</td><td><code>ClearDrainDoneTimer</code> / <code>ClearDrainTimeoutTimer</code> / <code>_bClearDrainTimeoutLogged</code></td><td>public / public / private</td></tr>
+  <tr><td>39~124</td><td><code>Logic_AutoClearOut()</code></td><td>public static</td></tr>
+  <tr><td>131~138</td><td><code>IsSiloFrozenByClear(int)</code></td><td>public static</td></tr>
+  <tr><td>141~158</td><td><code>IsA1NozzleHaveMat()</code> / <code>IsA1InLoadRound()</code></td><td>public static</td></tr>
+  <tr><td>165~188</td><td><code>IsClearDrainFinished()</code></td><td>private static</td></tr>
+  <tr><td>196~223</td><td><code>NormalizeSiloPlateForReturn()</code></td><td>private static</td></tr>
+  <tr><td>226~245</td><td><code>IsClearReturnTrayDone()</code></td><td>private static</td></tr>
+  <tr><td>249~255</td><td><code>enum AutoClearStep</code></td><td>public（命名空间 AttachMachine）</td></tr>
+</table>
+<p class="kv">工程文件 <span class="file">MainCode/BearingAssembyMachine.csproj</span> 已在 <code>MainProcess.AutoRun.5.TempTray.cs</code> 后加入该文件的 <code>&lt;Compile Include&gt;</code> 项。</p>
+
+<h3>5.2 MainProcess.AutoRun.cs <span class="tag t-mod">修改</span></h3>
+<p>位置：第 63~64 行，<code>AutoRunFuntion()</code> 末尾（<code>Logic_AutoB4FeedBall()</code> 之后）。<br>改动：增加 <code>Logic_AutoClearOut();</code>。原因：每拍驱动清料状态机，放在所有流程之后。</p>
+
+<h3>5.3 MainProcess.Step.AutoRun.cs <span class="tag t-mod">修改</span></h3>
+<p>位置：第 157~158 行，<code>ResetAutoStep()</code> 中 <code>g_AutoGetTempPlate = AutoStationStep.StepWait;</code> 之后。
+改动：<code>g_AutoClearStep = AutoClearStep.StepWait;</code>。原因：回零 / 急停 / 清料结束都会走到这里，保证旧清料状态不残留；若清料中急停或复位，清料状态自动回到空闲，不会下次启动接着退盘。</p>
+
+<h3>5.4 A1：MainProcess_RotaryStation_LogicA1.cs <span class="tag t-mod">修改</span></h3>
+<p>位置：第 35~44 行，<code>case AutoStationStep.Step0:</code> 开头。</p>
+<pre><code>if (Logic.MachineStopFlag &amp;&amp; !IsA1NozzleHaveMat())
+{
+    g_AutoA1LoadStep = AutoStationStep.StepWait;
+    break;
+}</code></pre>
+<ul>
+  <li>吸嘴/夹爪上无料 → 直接空拍回 StepWait，不再开新一轮上料；</li>
+  <li>吸嘴/夹爪上已有料（清料瞬间刚取好的）→ 照常走完这一轮把料放完，保证结束时吸嘴、夹爪不压料；此轮进行中左取料会继续补料（见 5.6）；</li>
+  <li>Step1~Step40 在途流程完全不改，自然跑完。</li>
+</ul>
+
+<h3>5.5 节拍机：MainProcess_RotaryStation_Logic.cs <span class="tag t-mod">修改</span></h3>
+<p>位置：第 97~105 行，<code>Logic_AutoTakt()</code> 的 <code>case AutoTaktStep.StepWait:</code> 中，<code>if (AllStationsIdle() &amp;&amp; 双盘停止)</code> 内、转 <code>Step1_HandOffGate</code> 之前。</p>
+<pre><code>if (Logic.MachineStopFlag &amp;&amp; TableA.AllEmpty() &amp;&amp; TableB.AllEmpty())
+{
+    return;
+}</code></pre>
+<p>原因：清料时转盘仍要继续转到把在制品排空，但一旦 A/B 双盘穴位全空且所有工位空闲，再转 45° 就是纯空转；停在 StepWait 正好满足 <code>IsClearDrainFinished()</code> 第 3 项。注意清料前该位置本来是照常空转的（空料时也一直转），这里只在清料模式生效。</p>
+
+<h3>5.6 左取料：MainProcess.AutoRun.3.LoadMat.cs <span class="tag t-mod">修改</span></h3>
+<p>位置：第 56~63 行，<code>Logic_ATrayPickMain()</code> 的 <code>case AutoTrayPickMainStep.Step0:</code> 开头。</p>
+<pre><code>if (Logic.MachineStopFlag &amp;&amp; !IsA1InLoadRound())
+{
+    break;
+}</code></pre>
+<p>原因：A1 不在“有一轮上料在途”时（空闲或停在 StepWait），清料后彻底不取新料；A1 本轮还在进行时照常补料，否则 A1 永远凑不齐 → 工位不空闲 → 节拍机停转 → 清料死等。在途的拍照 / 取料 / 下相机 / 抛料子流程不打断，跑回 Step0 后被拦。</p>
+
+<h3>5.7 SiloFeed：MainProcess.AutoRun.1.TrayFeed.cs <span class="tag t-mod">修改</span></h3>
+<table>
+  <tr><th>位置</th><th>步骤</th><th>改法</th><th>原因</th></tr>
+  <tr><td>29~34</td><td><code>Step0</code></td><td>冻结仓直接 <code>g_AutoSiloFeed = WaitTaskStep2</code> 并 break，不再判上料请求信号</td><td>冻结仓不再检层 / 拉新盘</td></tr>
+  <tr><td>48~52</td><td><code>Step1</code></td><td>冻结仓直接 <code>WaitTaskStep2</code> 并 break</td><td>上/下盘子流程做完是从 Step22/32/42/52 → Step1 回来的，不拦住会被拉去 Step10 检层；空料仓还会报“无可用料盘”低级报警导致清料中途暂停</td></tr>
+  <tr><td>73~82</td><td><code>WaitTaskStep2</code></td><td>冻结仓只放行「上盘 HaveMat 且 WorkDone」→ Step40、或「下盘 HaveMat 且 WorkDone」→ Step50；其余原地等待</td><td>冻结仓只还盘、不拉新盘（Step20/30）</td></tr>
+  <tr><td>129~141</td><td><code>Step11</code> 检层 NG</td><td>冻结仓：不报警、不清 <code>Left/RightSiloFeedSignal</code>，转 <code>WaitTaskStep2</code>；非冻结仓走原逻辑</td><td>清料中料仓已无料盘属正常，旧代码会低级报警使整机暂停并清掉上料请求信号，导致清料卡住、下次启动还要重新按上料按钮。旧 4 行以「【修改前原文】」注释保留</td></tr>
+</table>
+
+<h3>5.8 SiloWork：MainProcess.AutoRun.2.SiloWork.cs <span class="tag t-mod">修改</span></h3>
+<table>
+  <tr><th>位置</th><th>步骤</th><th>改法</th><th>原因</th></tr>
+  <tr><td>46~50</td><td><code>Step0</code></td><td><code>CruWorkingPlate==0 &amp;&amp; !CruWorkingWrokDone</code> 时若冻结 → break，不转 Step1</td><td>冻结仓不再把“备好的盘”送工作位；平台上的盘由状态机置 WorkDone 后直接还盘</td></tr>
+  <tr><td>68~72</td><td><code>Step1</code></td><td>若冻结 → 回 Step0 并 break</td><td>撤销本拍之前已分配的“上工作位”，避免清料开始后还继续上盘</td></tr>
+  <tr><td>176~180 / 220~224</td><td><code>Step11</code> / <code>Step22</code>（上/下盘到工作位成功）</td><td><code>CountTrayUsed(i)</code> 前加 <code>if (!Logic.MachineStopFlag)</code></td><td>清料期间刚上工作位就要被退盘还料的盘，不算“生产已使用盘数”，避免污染生产统计；旧行以「【修改前原文】」注释保留</td></tr>
+</table>
+<p class="kv">注：<code>CruWorkingWrokDone</code> 非 0 盘的分支（Step2 退盘）不受冻结影响，所以工作位的盘能正常退回等待位。</p>
+
+<h3>5.9 界面：Form_Auto_MainDisplay <span class="tag t-mod">修改</span></h3>
+<p><b>设计器</b> <span class="file">01—FormAutoRun/Form_Auto_MainDisplay.Designer.cs</span>：</p>
+<table>
+  <tr><th>位置</th><th>内容</th></tr>
+  <tr><td>第 42 行</td><td><code>btnClearOut</code> 字段实例化（<code>DevComponents.DotNetBar.ButtonX</code>）</td></tr>
+  <tr><td>第 206~222 行</td><td>控件属性：<code>Location(18, 272)</code>、<code>Size(130, 49)</code>、浅橙底、宋体 12 号粗体、圆角 6、Text「清料」、<code>TabIndex 251</code>、<code>Click += btnClearOut_Click</code></td></tr>
+  <tr><td><code>groupBox4.Controls.Add</code> 处</td><td>加入 <code>btnClearOut</code>（在 <code>btn_Clear</code> 之后、<code>lab_UPH</code> 之前）</td></tr>
+  <tr><td>第 665 行</td><td><code>private DevComponents.DotNetBar.ButtonX btnClearOut;</code></td></tr>
+</table>
+<p class="kv">位置选择说明：原 <code>groupBox3</code> 操作区（启动/停止/回原）在设计器中 <code>Visible = false</code>，故放在可见的 <code>groupBox4</code>「生产统计」分组左下空白区，与 (784,272) 的「清除生产数据」同一行区。</p>
+
+<p><b>逻辑</b> <span class="file">01—FormAutoRun/Form_Auto_MainDisplay.cs</span> 第 195~235 行 <code>btnClearOut_Click</code>：</p>
+<table>
+  <tr><th>校验</th><th>提示</th></tr>
+  <tr><td><code>MachineRunStep != AutoRun || MachinePauseFlag</code></td><td>设备不在自动运行中，无法清料！</td></tr>
+  <tr><td><code>Logic.MachineStopFlag</code></td><td>设备已经在清料中，请等待清料完成！</td></tr>
+  <tr><td>确认框（默认按钮“否”，列出 4 条口径）</td><td>返回 No → 直接 return</td></tr>
+  <tr><td>确认后</td><td><code>Logic.StopOfSotfware = true;</code>（只发信号，不直接置停止标志）</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s6">6 典型场景走查</h2>
+
+<table>
+  <tr><th>清料瞬间的状态</th><th>系统行为</th></tr>
+  <tr><td>A1 在 Step0 且吸嘴/夹爪无料</td><td>本拍起 Step0 直接判 StepWait → A1 不再上料；左取料 <code>!IsA1InLoadRound()</code> 被冻结在 Step0</td></tr>
+  <tr><td>A1 在 Step0 但吸嘴/夹爪有上一拍刚取好的料</td><td>判定 <code>IsA1InLoadRound()=true</code>，照常进 Step1 把这一轮做完（左取料继续补料）→ 放完置 <code>TableA[1]</code> 有料 → 回 Step0 后转 StepWait</td></tr>
+  <tr><td>A1 在 Step1~Step40 在途（等料 / 拍照 / 放料）</td><td>不打断，走完本轮；左取料继续供本轮所需料</td></tr>
+  <tr><td>左取料正在拍照/取料/下相机/抛料子流程中</td><td>子流程跑完回 Step0，因 A1 不在轮次被冻结；若该子流程取了单件在吸嘴/夹爪上，则该件留存（见 7.1）</td></tr>
+  <tr><td>A1 本轮尾料（Step40 已放完），左取料已开始下一轮第一件</td><td>下一轮不会完成：A1 不再开新轮次，左取料冻结后把这件留在吸嘴/夹爪上，下次启动 A1 Step0 发现有料会直接使用</td></tr>
+  <tr><td>A 盘上还有在制品</td><td>各工位照常空拍/加工，节拍机继续转 45°，直到双盘全空</td></tr>
+  <tr><td>B1 等待上底盖</td><td><code>TableA[5]</code> 已空 / 未到 <code>BallDone</code> → B1 不走上底盖与中转取 G3，原地空拍；B 盘剩余产品继续走到 B1 下料直至排空</td></tr>
+  <tr><td>B 侧成品下料、NG 盘下料、中转盘取 G3、珠子供料</td><td>不改，照常运行；状态机在 Step10 只把它们“空闲”当判据</td></tr>
+  <tr><td>双盘全空、全部工位空闲</td><td>节拍机 StepWait 原地 return 不再空转；状态机连续 1s 确认 → Step20</td></tr>
+  <tr><td>工作位上有盘（上盘或下盘）</td><td>Normalize 置 <code>CruWorkingWrokDone</code> → <code>SiloWork</code> Step2→Step5/7 退回等待位 → <code>SiloFeed</code> Step40/50 还料</td></tr>
+  <tr><td>平台上有备好但未上工作位的盘</td><td>Normalize 置 <code>Up/DownPlateHaveWorkDone=true</code> → <code>SiloFeed</code> 直接 Step40/50 还盘（不再上工作位）</td></tr>
+  <tr><td>清料时上盘动作正在 Step10/20 途中</td><td>不打断；等它上到工作位把 <code>CruWorkingPlate</code> 置位，下一拍 Normalize 接管退盘</td></tr>
+  <tr><td>4 仓盘全部还完、相关轴/气缸回原位</td><td><code>IsClearReturnTrayDone()</code> 成立 → Step30 收尾 → WaitHome（待复位）</td></tr>
+  <tr><td>清料中点了“停止”（暂停）</td><td><code>MachinePauseFlag=true</code> → <code>Logic_AutoClearOut</code> 与所有子流程一样每拍 return，整机挂起；解除暂停/继续后从原步骤接着走</td></tr>
+  <tr><td>清料中急停或复位</td><td>走 <code>ResetAutoStep()</code>，<code>g_AutoClearStep</code> 回 StepWait；恢复后不会误退盘。若仍要清料需重新点击按钮（此时 <code>MachineStopFlag</code> 已被重置，按钮可再次触发）</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s7">7 边界条件与已知限制</h2>
+
+<div class="redbox">
+  <b>7.1 左取料半件的残留（唯一可能的残留料）</b><br>
+  清料瞬间左取料已进入新一个取料子流程并已把单件取到吸嘴/夹爪上，而 A1 此时已放完上一轮回到空闲 → 冻结后这件留在吸嘴/夹爪上。
+  <b>不抛料、不丢料</b>：下次启动 A1 Step0 判到 <code>IsA1NozzleHaveMat()</code> 为真会直接进轮次使用，左取料再从缺的那件开始补。不会造成死锁，但会有“清料后吸嘴上有一件”的观感。
+</div>
+
+<div class="note">
+  <b>7.2 未处理（按确认口径刻意不动）</b><br>
+  ① <b>B 侧吸嘴余料</b>：<code>BLoadCapTipHaveMat</code> / <code>BG3TipHaveMat</code> 可能为 true，不判入结束条件，也不抛料；下次启动 B1 会接着使用。<br>
+  ② <b>NG 盘</b> <code>BNgTray</code> 与 <b>中转盘</b> <code>TempATray/TempBTray</code>：不还盘、不排料，留在原处。<br>
+  ③ 只退 4 个料仓（0/1/2/3）的上/下工作盘与平台盘，料仓内的盘本身不动。
+</div>
+
+<div class="note">
+  <b>7.3 尾部交接闸门静默等待</b><br>
+  节拍机 <code>Step1_HandOffGate</code> 既有代码在“只有一侧有料”（如 <code>bA7Ready &amp;&amp; !bB3Ready</code>）时原地等待、无超时。若清料尾部最后一次上盖/取 G3 失败导致 A7 或 B3 永远单侧有料，排空会卡住。此时靠 Step10 的 180s 快照日志定位（含 <code>节拍步骤</code> 字段），现场按报警/人工处理。本次未改该闸门逻辑，避免影响正常节拍。
+</div>
+
+<div class="note">
+  <b>7.4 排空阶段右仓仍可能报警</b><br>
+  Step10 期间右仓 2/3 <b>未冻结</b>（B 侧还要底盖、成品盘）。若此时右仓空仓导致检层 NG，仍按原逻辑报“料仓[x]无可用料盘”低级报警 → 整机暂停。请在清料前确认右仓留有可用的成品空盘与底盖余量；被暂停后按原有方式处理报警、继续即可，状态机停在原步骤等待。
+</div>
+
+<div class="note">
+  <b>7.5 与擦针 / 对针模块的关系</b><br>
+  擦针（A3/A6/B6）、对针模块把 <code>MachineStopFlag</code> 当作中止条件。当前自动流程尚未从工位自动触发擦针/对针，因此无影响；若后续把擦针/对针接入自动节拍，清料期间应由工位门控跳过（与 A1 同理），否则清料会把正在进行的清洗/对针中止。
+</div>
+
+<div class="note">
+  <b>7.6 清料期间其他报警</b><br>
+  急停、高等级报警等仍走 <code>MainProcess.cs</code> 原有分支（转 <code>Arm</code>、清软信号），与清料状态机互不冲突，但会中断清料流程；恢复后按 7.1/6 表处理。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s8">8 调试与验证</h2>
+
+<h3>8.1 日志关键字</h3>
+<table>
+  <tr><th>日志 / 履历</th><th>出现时机</th></tr>
+  <tr><td><code>[清料] 收到清料信号：…</code></td><td>进入 Step10</td></tr>
+  <tr><td><code>[清料] 等待排空已超过 180s，当前状态：…</code></td><td>Step10 超时快照（仅一次）</td></tr>
+  <tr><td><code>[清料] A/B 转盘已排空 → 冻结 4 个料仓，开始把上下料盘退还料仓</code></td><td>Step10 → Step20</td></tr>
+  <tr><td><code>[清料] 料仓[i] 工作位上盘/下盘置“工作完成” → 退盘还料</code></td><td>Normalize 第 1 类</td></tr>
+  <tr><td><code>[清料] 料仓[i] 上盘/下盘未上工作位（停在平台等待位）→ 直接还料</code></td><td>Normalize 第 2/3 类</td></tr>
+  <tr><td><code>[清料] 清料完成：4 个料仓上下料盘已全部退还料仓，设备进入待复位状态</code></td><td>Step30</td></tr>
+  <tr><td>操作履历：<code>设备开始清料（结束生产）！</code> / <code>清料完成，设备进入待复位！</code></td><td>StepWait / Step30</td></tr>
+</table>
+
+<h3>8.2 建议验证用例</h3>
+<table>
+  <tr><th>#</th><th>用例</th><th>预期</th></tr>
+  <tr><td>1</td><td>满盘自动运行中点击「清料」→ 确认</td><td>状态标签“清料中”黄字绿底、绿灯亮；A1 本轮做完后不再上料；转盘继续排空；4 仓上下盘依次退回；结束显示待复位，操作履历两条齐全</td></tr>
+  <tr><td>2</td><td>盘上无在制品（刚启动空转）时清料</td><td>节拍机立即停止空转，1s 后进入退盘；若各仓无盘，直接完成</td></tr>
+  <tr><td>3</td><td>A1 处于 Step1 等料（只取到部分料）时清料</td><td>左取料继续补料把这一轮做完放完，A1 才停；不会卡死</td></tr>
+  <tr><td>4</td><td>左取料正在取料子流程中时清料</td><td>子流程做完后冻结；如取了单件则留存吸嘴，下次启动继续用（7.1）</td></tr>
+  <tr><td>5</td><td>某仓上盘动作在途（平台→工作位）时进入 Step20</td><td>上盘动作不被打断；到工作位后下一拍被 Normalize 置 WorkDone 并退盘</td></tr>
+  <tr><td>6</td><td>暂停状态下点「清料」</td><td>提示“设备不在自动运行中，无法清料！”</td></tr>
+  <tr><td>7</td><td>清料中再次点「清料」</td><td>提示“设备已经在清料中，请等待清料完成！”</td></tr>
+  <tr><td>8</td><td>清料中按停止（暂停），再继续</td><td>流程挂起后从原步骤继续，不重复退盘、不丢步骤</td></tr>
+  <tr><td>9</td><td>清料中急停 → 复位 → 启动</td><td>清料状态已回 StepWait；正常生产，不会自动退盘</td></tr>
+  <tr><td>10</td><td>清料完成后复位 → 启动</td><td>无需重按上料按钮（上料请求信号未清），按正常自动流程启动</td></tr>
+  <tr><td>11</td><td>清料完成后核对生产统计盘数</td><td>刚上工作位即被退回的盘未计入使用盘数（5.8）</td></tr>
+  <tr><td>12</td><td>右仓底盖/成品盘耗尽时清料</td><td>观察是否触发“无可用料盘”报警（7.4），确认现场处置方式</td></tr>
+</table>
+
+<h3>8.3 已做的静态校验（本机无编译环境）</h3>
+<div class="okbox">
+  编码：被改的 10 个文件 + 新文件均保持 <b>UTF-8 带 BOM + CRLF</b>；括号配平：去注释后花括号 / 圆括号均为 0 差；符号引用：<code>AutoClearStep</code>、<code>IsSiloFrozenByClear</code>、<code>IsA1InLoadRound</code>、<code>IsA1NozzleHaveMat</code>、<code>Logic_AutoClearOut</code> 的定义与调用点一一对应；控件名 <code>btnClearOut</code> 在设计器字段 / 属性块 / <code>Controls.Add</code> / 事件绑定四处一致；<code>csproj</code> 已包含新文件。
+</div>
+<div class="note">
+  <b>未编译验证：</b>本机没有 VS / MSBuild（缺 DevComponents、Halcon 等引用）。<span class="file">x64\Debug\BearingAssembly.exe</span> 为旧 build，<b>需在开发机重新生成后才生效</b>。首次现场运行建议按 8.2 用例 1→3→5 顺序验证。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s9">9 变更清单 / 编译 / 回滚</h2>
+
+<h3>9.1 变更清单</h3>
+<table>
+  <tr><th>文件</th><th>类型</th><th>行 / 位置</th><th>内容</th></tr>
+  <tr><td class="file">SiloFeedAutoProcess/MainProcess.AutoRun.6.ClearOut.cs</td><td><span class="tag t-new">新增</span></td><td>全文件 256 行</td><td>清料状态机 + 判定函数 + AutoClearStep 枚举</td></tr>
+  <tr><td class="file">MainCode/BearingAssembyMachine.csproj</td><td><span class="tag t-mod">修改</span></td><td>Compile 项</td><td>加入新文件</td></tr>
+  <tr><td class="file">AutoRunProcess/MainProcess.AutoRun.cs</td><td><span class="tag t-mod">修改</span></td><td>63~64</td><td>末尾调用 <code>Logic_AutoClearOut()</code></td></tr>
+  <tr><td class="file">AutoRunProcess/MainProcess.Step.AutoRun.cs</td><td><span class="tag t-mod">修改</span></td><td>157~158</td><td><code>ResetAutoStep()</code> 复位清料状态</td></tr>
+  <tr><td class="file">RotateStationAutoProcess/AStationLogic/MainProcess_RotaryStation_LogicA1.cs</td><td><span class="tag t-mod">修改</span></td><td>35~44</td><td>Step0 清料且无料 → 不上新料</td></tr>
+  <tr><td class="file">RotateStationAutoProcess/MainProcess_RotaryStation_Logic.cs</td><td><span class="tag t-mod">修改</span></td><td>97~105</td><td>清料 + 双盘全空 → 节拍不再空转</td></tr>
+  <tr><td class="file">SiloFeedAutoProcess/MainProcess.AutoRun.3.LoadMat.cs</td><td><span class="tag t-mod">修改</span></td><td>56~63</td><td>左取料 Step0 清料冻结</td></tr>
+  <tr><td class="file">SiloFeedAutoProcess/MainProcess.AutoRun.1.TrayFeed.cs</td><td><span class="tag t-mod">修改</span></td><td>29~34 / 48~52 / 73~82 / 129~141</td><td>冻结仓不检层不拉盘只还盘；空仓不报警</td></tr>
+  <tr><td class="file">SiloFeedAutoProcess/MainProcess.AutoRun.2.SiloWork.cs</td><td><span class="tag t-mod">修改</span></td><td>46~50 / 68~72 / 176~180 / 220~224</td><td>冻结仓不上工作位；清料不计使用盘数</td></tr>
+  <tr><td class="file">01—FormAutoRun/Form_Auto_MainDisplay.Designer.cs</td><td><span class="tag t-mod">修改</span></td><td>42 / 206~222 / Controls.Add / 665</td><td>新增 btnClearOut 控件</td></tr>
+  <tr><td class="file">01—FormAutoRun/Form_Auto_MainDisplay.cs</td><td><span class="tag t-mod">修改</span></td><td>195~235</td><td>btnClearOut_Click 校验 + 确认 + 发信号</td></tr>
+</table>
+<p class="kv">新增 ini 键：<b>无</b>。新增参数界面：<b>无</b>。修改工位逻辑 / 参数：<b>无</b>。</p>
+
+<h3>9.2 编译与发布</h3>
+<ol>
+  <li>开发机打开 <span class="file">BearingAssembly.sln</span>，重新生成（保证新文件进入编译）。</li>
+  <li>确认输出 <span class="file">x64\Debug\BearingAssembly.exe</span> 时间戳更新。</li>
+  <li>现场按 8.2 用例验证，重点看日志 <code>[清料]</code> 与操作履历两条。</li>
+</ol>
+
+<h3>9.3 回滚方式</h3>
+<ol>
+  <li>删除 <span class="file">MainProcess.AutoRun.6.ClearOut.cs</span>，并从 <code>csproj</code> 去掉其 <code>Compile</code> 项；</li>
+  <li>各改动文件按 <code>//===== 2026-12-29 …</code> 标记逐处还原（旧行均已注释保留在下面，取消注释并删掉新增块即可）；</li>
+  <li>设计器去掉 <code>btnClearOut</code> 四处的字段 / 属性块 / <code>Controls.Add</code> / 字段声明，并删掉 <code>btnClearOut_Click</code>。</li>
+</ol>
+
+<div class="foot">文档生成：2026-12-29 · BearingAssembly 项目 · 清料（结束生产）流程开发文档 V1.0</div>
+
+</div>
+</body>
+</html>

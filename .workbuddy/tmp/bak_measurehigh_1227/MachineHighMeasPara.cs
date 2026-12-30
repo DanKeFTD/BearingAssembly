@@ -1,0 +1,198 @@
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using Tool;
+
+namespace AttachMachine
+{
+    /// <summary>
+    /// 该类是为了测量机台左右工位 8个穴位的同一个位置的8个测高数据
+    /// </summary>
+    public class MachineHighMeasPara
+    {
+        //===== 2026-12-25 补全：加常量（位置个数 / 每位置穴位个数），保存读写要用 =====
+        /// <summary>测量位置个数（对应界面 位置1~位置6）</summary>
+        public const int PosCount = 6;
+        /// <summary>每个位置测量的穴位个数（穴位号 1~8）</summary>
+        public const int HoleCount = 8;
+
+        public string M_Name { get; set; } = "";
+        //测高基准初始位置(保存)
+        public double MeasureBaseX { get; set; } = 0;
+        public double MeasureBaseY { get; set; } = 0;
+        public double MeasureBaseZ { get; set; } = 0;
+
+        //按照位置拍照：  位置1-----位置6，每个位置的数据：穴位号+ 测量数据 （8个穴位8个数据）
+        public List<MeasureData> MeasureList = new List<MeasureData>();
+        public MachineHighMeasPara(string Name)
+        {
+            M_Name = Name;
+            MeasureList.Clear();
+            //===== 2026-12-25 修改：注释写的是"8个穴位8个数据"、界面初始穴位也是1~8，原来写 6 少了两个穴位，
+            //                       改成 HoleCount（旧代码保留在下面注释里）=====
+            //for (int i = 0; i < 6; i++)
+            for (int i = 0; i < HoleCount; i++)
+            {
+                MeasureData TemMeasreData = new MeasureData();
+                TemMeasreData.HoleIndex = i+1;
+                TemMeasreData.MeasureHigh = 0;
+                MeasureList.Add(TemMeasreData);
+            }
+
+        }
+
+        //保存  读写
+        //===== 2026-12-25 新增：ini 保存/读写（照 DisPenseTeachPara / DispenseCalb 的写法，用 IniOperate）=====
+        //  strPath = ini 文件全路径；节名用 M_Name（为空用 MeasureHigh）
+        //  [位置1]           MeasureBaseX / MeasureBaseY / MeasureBaseZ / HoleCount
+        //  [位置1_Hole1]     HoleIndex / MeasureHigh
+        //  ...
+        //  [位置1_Hole8]     HoleIndex / MeasureHigh
+
+        /// <summary>节名：M_Name 为空时用默认节名，避免写出空节 []</summary>
+        public string SectionName
+        {
+            get { return string.IsNullOrWhiteSpace(M_Name) ? "MeasureHigh" : M_Name.Trim(); }
+        }
+
+        /// <summary>单个穴位数据的节名，如 位置1_Hole1</summary>
+        public static string HoleSection(string sec, int holeIndex)
+        {
+            return sec + "_Hole" + holeIndex;
+        }
+
+        /// <summary>按穴位号取数据，找不到返回 null</summary>
+        public MeasureData GetHoleData(int holeIndex)
+        {
+            for (int i = 0; i < MeasureList.Count; i++)
+            {
+                if (MeasureList[i] != null && MeasureList[i].HoleIndex == holeIndex) return MeasureList[i];
+            }
+            return null;
+        }
+
+        /// <summary>按穴位号写测量值，穴位不存在返回 false</summary>
+        public bool SetMeasureHigh(int holeIndex, double value)
+        {
+            MeasureData md = GetHoleData(holeIndex);
+            if (md == null) return false;
+            md.MeasureHigh = value;
+            return true;
+        }
+
+        /// <summary>
+        /// 读测高数据。文件不存在直接返回 false（内存里的数据保持原样）。
+        /// 按 HoleCount 重建 MeasureList：老文件缺某个穴位时该穴位测量值读成 0，保证 8 个穴位始终齐全。
+        /// </summary>
+        public bool ReadFromFile(string strPath)
+        {
+            if (string.IsNullOrWhiteSpace(strPath)) return false;
+
+            try
+            {
+                if (!File.Exists(strPath)) return false;
+
+                string sec = SectionName;
+                MeasureBaseX = IniOperate.Read_double(sec, "MeasureBaseX", strPath);
+                MeasureBaseY = IniOperate.Read_double(sec, "MeasureBaseY", strPath);
+                MeasureBaseZ = IniOperate.Read_double(sec, "MeasureBaseZ", strPath);
+
+                MeasureList.Clear();
+                for (int i = 1; i <= HoleCount; i++)
+                {
+                    MeasureData md = new MeasureData();
+                    string holeSec = HoleSection(sec, i);
+                    //HoleIndex 读不到（老文件没写）时用循环号兜底，不能直接用 Read_int 返回的 0
+                    int nIndex = IniOperate.Read_int(holeSec, "HoleIndex", strPath);
+                    md.HoleIndex = nIndex > 0 ? nIndex : i;
+                    md.MeasureHigh = IniOperate.Read_double(holeSec, "MeasureHigh", strPath);
+                    MeasureList.Add(md);
+                }
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 写测高数据。用 WriteEx（Write 恒返回空串，保存失败了界面也不知道）；目录不存在先建。
+        /// </summary>
+        public bool WriteToFile(string strPath)
+        {
+            if (string.IsNullOrWhiteSpace(strPath)) return false;
+
+            try
+            {
+                string strFolder = Path.GetDirectoryName(strPath);
+                if (!string.IsNullOrWhiteSpace(strFolder) && !Directory.Exists(strFolder))
+                {
+                    Directory.CreateDirectory(strFolder);
+                }
+
+                string sec = SectionName;
+                bool ok = IniOperate.WriteEx(sec, "MeasureBaseX", MeasureBaseX.ToString("0.0000"), strPath);
+                ok &= IniOperate.WriteEx(sec, "MeasureBaseY", MeasureBaseY.ToString("0.0000"), strPath);
+                ok &= IniOperate.WriteEx(sec, "MeasureBaseZ", MeasureBaseZ.ToString("0.0000"), strPath);
+                ok &= IniOperate.WriteEx(sec, "HoleCount", MeasureList.Count.ToString(), strPath);
+
+                for (int i = 0; i < MeasureList.Count; i++)
+                {
+                    MeasureData md = MeasureList[i];
+                    if (md == null) continue;
+
+                    //节名按穴位号，不按 List 下标，读的时候不依赖顺序
+                    string holeSec = HoleSection(sec, md.HoleIndex);
+                    ok &= IniOperate.WriteEx(holeSec, "HoleIndex", md.HoleIndex.ToString(), strPath);
+                    ok &= IniOperate.WriteEx(holeSec, "MeasureHigh", md.MeasureHigh.ToString("0.0000"), strPath);
+                }
+                return ok;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>深拷贝一份（界面点"取消"时回滚用，照 DispenseCalb.Clone 的套路）</summary>
+        public MachineHighMeasPara Clone()
+        {
+            MachineHighMeasPara c = new MachineHighMeasPara(M_Name);
+            c.MeasureBaseX = MeasureBaseX;
+            c.MeasureBaseY = MeasureBaseY;
+            c.MeasureBaseZ = MeasureBaseZ;
+            c.MeasureList.Clear();
+            for (int i = 0; i < MeasureList.Count; i++)
+            {
+                MeasureData md = MeasureList[i];
+                if (md == null) continue;
+                MeasureData nd = new MeasureData();
+                nd.HoleIndex = md.HoleIndex;
+                nd.MeasureHigh = md.MeasureHigh;
+                c.MeasureList.Add(nd);
+            }
+            return c;
+        }
+
+    }
+
+    public class MeasureData
+    {
+        public int HoleIndex = 0;
+        public double MeasureHigh = 0;
+    }
+
+
+
+
+
+
+
+
+
+
+}

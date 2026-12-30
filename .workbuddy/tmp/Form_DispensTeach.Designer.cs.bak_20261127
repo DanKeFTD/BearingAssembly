@@ -1,0 +1,758 @@
+﻿namespace AttachMachine
+{
+    partial class Form_DispensTeach
+    {
+        /// <summary>
+        /// Required designer variable.
+        /// </summary>
+        private System.ComponentModel.IContainer components = null;
+
+        /// <summary>
+        /// Clean up any resources being used.
+        /// </summary>
+        /// <param name="disposing">true if managed resources should be disposed; otherwise, false.</param>
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && (components != null))
+            {
+                components.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+
+        #region Windows Form Designer generated code
+
+        /// <summary>
+        /// Required method for Designer support - do not modify
+        /// the contents of this method with the code editor.
+        /// </summary>
+        private void InitializeComponent()
+        {
+            this.components = new System.ComponentModel.Container();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle1 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle2 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle3 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle4 = new System.Windows.Forms.DataGridViewCellStyle();
+            //===== 2026-11-27 修改：点胶Z / 点胶速度两列已去掉，对应的两个单元格样式不再需要（旧代码保留在下面）=====
+            //System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle5 = new System.Windows.Forms.DataGridViewCellStyle();
+            //System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle6 = new System.Windows.Forms.DataGridViewCellStyle();
+            this.btn_SavePara = new DevComponents.DotNetBar.ButtonX();
+            this.timer1 = new System.Windows.Forms.Timer(this.components);
+            this.btn_上方相机拍照 = new DevComponents.DotNetBar.ButtonX();
+            this.groupPanel4 = new DevComponents.DotNetBar.Controls.GroupPanel();
+            this.labelX10 = new DevComponents.DotNetBar.LabelX();
+            this.din_分数_圆定位_上方 = new DevComponents.Editors.DoubleInput();
+            this.labelX14 = new DevComponents.DotNetBar.LabelX();
+            this.cbx_测试方向_圆定位_上方 = new DevComponents.DotNetBar.Controls.ComboBoxEx();
+            this.comboItem1 = new DevComponents.Editors.ComboItem();
+            this.comboItem2 = new DevComponents.Editors.ComboItem();
+            this.comboItem3 = new DevComponents.Editors.ComboItem();
+            this.din_阈值_圆定位_上方 = new DevComponents.Editors.DoubleInput();
+            this.labelX15 = new DevComponents.DotNetBar.LabelX();
+            this.din_半宽_圆定位_上方 = new DevComponents.Editors.DoubleInput();
+            this.din_点数_圆定位_上方 = new DevComponents.Editors.IntegerInput();
+            this.labelX16 = new DevComponents.DotNetBar.LabelX();
+            this.labelX17 = new DevComponents.DotNetBar.LabelX();
+            this.labelX18 = new DevComponents.DotNetBar.LabelX();
+            this.din_半高_圆定位_上方 = new DevComponents.Editors.DoubleInput();
+            this.btn_绘制圆_圆定位_上方 = new DevComponents.DotNetBar.ButtonX();
+            this.btn_测试_圆定位_上方 = new DevComponents.DotNetBar.ButtonX();
+            this.btn_OpenImageUP = new DevComponents.DotNetBar.ButtonX();
+            this.btn_NoneImage = new DevComponents.DotNetBar.ButtonX();
+            this.hWindow_Final1 = new ChoiceTech.Halcon.Control.HWindow_Final();
+            this.dgv_A3 = new System.Windows.Forms.DataGridView();
+            this.col_LineNo_A3 = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            //===== 2026-11-27 修改：示教表格只保留 LinePara 里标"保存"的字段对应的列 =====
+            //  原"启用 / 点胶Z / 点胶速度"三列在 LinePara 里没有对应字段，按"不新增字段"的要求一并去掉，
+            //  换成"起点动作 / 终点动作"两列下拉框（对应 StartStation / EndStation）。
+            //  被去掉的旧代码保留在下面注释里：
+            //this.col_UsePos_A3 = new System.Windows.Forms.DataGridViewCheckBoxColumn();
+            this.col_StartX_A3 = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            this.col_StartY_A3 = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            this.col_StartAct_A3 = new System.Windows.Forms.DataGridViewComboBoxColumn();
+            this.col_EndX_A3 = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            this.col_EndY_A3 = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            this.col_EndAct_A3 = new System.Windows.Forms.DataGridViewComboBoxColumn();
+            //this.col_DispenseZ_A3 = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            //this.col_Speed_A3 = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            this.btn_AddLine = new DevComponents.DotNetBar.ButtonX();
+            this.btn_DelLine = new DevComponents.DotNetBar.ButtonX();
+            this.groupPanel4.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.din_分数_圆定位_上方)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.din_阈值_圆定位_上方)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.din_半宽_圆定位_上方)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.din_点数_圆定位_上方)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.din_半高_圆定位_上方)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.dgv_A3)).BeginInit();
+            this.SuspendLayout();
+            // 
+            //===== 2026-11-27 修改：新增【增加轨迹】【删除轨迹】两个按钮（放在表格正下方）=====
+            //  表格不能用"最后一行填了就自动加行"那种方式（AllowUserToAddRows 已是 false），
+            //  行只能由这两个按钮增删，避免出现空行/脏行。
+            // 
+            // btn_AddLine
+            // 
+            this.btn_AddLine.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
+            this.btn_AddLine.BackColor = System.Drawing.Color.Transparent;
+            this.btn_AddLine.Checked = true;
+            this.btn_AddLine.ColorTable = DevComponents.DotNetBar.eButtonColor.Blue;
+            this.btn_AddLine.FocusCuesEnabled = false;
+            this.btn_AddLine.Location = new System.Drawing.Point(685, 330);
+            this.btn_AddLine.Name = "btn_AddLine";
+            this.btn_AddLine.Shape = new DevComponents.DotNetBar.RoundRectangleShapeDescriptor(6);
+            this.btn_AddLine.Size = new System.Drawing.Size(130, 44);
+            this.btn_AddLine.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
+            this.btn_AddLine.Symbol = "";
+            this.btn_AddLine.SymbolSize = 12F;
+            this.btn_AddLine.TabIndex = 208;
+            this.btn_AddLine.Text = "增加轨迹";
+            this.btn_AddLine.Click += new System.EventHandler(this.btn_AddLine_Click);
+            // 
+            // btn_DelLine
+            // 
+            this.btn_DelLine.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
+            this.btn_DelLine.BackColor = System.Drawing.Color.Transparent;
+            this.btn_DelLine.Checked = true;
+            this.btn_DelLine.ColorTable = DevComponents.DotNetBar.eButtonColor.Blue;
+            this.btn_DelLine.FocusCuesEnabled = false;
+            this.btn_DelLine.Location = new System.Drawing.Point(825, 330);
+            this.btn_DelLine.Name = "btn_DelLine";
+            this.btn_DelLine.Shape = new DevComponents.DotNetBar.RoundRectangleShapeDescriptor(6);
+            this.btn_DelLine.Size = new System.Drawing.Size(130, 44);
+            this.btn_DelLine.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
+            this.btn_DelLine.Symbol = "";
+            this.btn_DelLine.SymbolSize = 12F;
+            this.btn_DelLine.TabIndex = 209;
+            this.btn_DelLine.Text = "删除轨迹";
+            this.btn_DelLine.Click += new System.EventHandler(this.btn_DelLine_Click);
+            // 
+            // btn_SavePara
+            // 
+            this.btn_SavePara.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
+            this.btn_SavePara.BackColor = System.Drawing.Color.Orange;
+            this.btn_SavePara.Checked = true;
+            this.btn_SavePara.ColorTable = DevComponents.DotNetBar.eButtonColor.Flat;
+            this.btn_SavePara.FocusCuesEnabled = false;
+            this.btn_SavePara.Font = new System.Drawing.Font("宋体", 21.75F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
+            this.btn_SavePara.Location = new System.Drawing.Point(1367, 641);
+            this.btn_SavePara.Name = "btn_SavePara";
+            this.btn_SavePara.Shape = new DevComponents.DotNetBar.RoundRectangleShapeDescriptor(6);
+            this.btn_SavePara.Size = new System.Drawing.Size(136, 48);
+            this.btn_SavePara.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
+            this.btn_SavePara.SubItemsExpandWidth = 0;
+            this.btn_SavePara.Symbol = "";
+            this.btn_SavePara.SymbolSize = 16F;
+            this.btn_SavePara.TabIndex = 62;
+            this.btn_SavePara.Text = "保存";
+            this.btn_SavePara.TextAlignment = DevComponents.DotNetBar.eButtonTextAlignment.Left;
+            this.btn_SavePara.Click += new System.EventHandler(this.btn_SavePara_Click);
+            // 
+            // timer1
+            // 
+            this.timer1.Enabled = true;
+            this.timer1.Interval = 200;
+            this.timer1.Tick += new System.EventHandler(this.timer1_Tick);
+            // 
+            // btn_上方相机拍照
+            // 
+            this.btn_上方相机拍照.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
+            this.btn_上方相机拍照.BackColor = System.Drawing.Color.Silver;
+            this.btn_上方相机拍照.Checked = true;
+            this.btn_上方相机拍照.ColorTable = DevComponents.DotNetBar.eButtonColor.Flat;
+            this.btn_上方相机拍照.FocusCuesEnabled = false;
+            this.btn_上方相机拍照.Location = new System.Drawing.Point(12, 615);
+            this.btn_上方相机拍照.Name = "btn_上方相机拍照";
+            this.btn_上方相机拍照.Shape = new DevComponents.DotNetBar.RoundRectangleShapeDescriptor(6);
+            this.btn_上方相机拍照.Size = new System.Drawing.Size(161, 50);
+            this.btn_上方相机拍照.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
+            this.btn_上方相机拍照.SubItemsExpandWidth = 0;
+            this.btn_上方相机拍照.Symbol = "";
+            this.btn_上方相机拍照.SymbolSize = 16F;
+            this.btn_上方相机拍照.TabIndex = 61;
+            this.btn_上方相机拍照.Text = "拍照";
+            this.btn_上方相机拍照.Click += new System.EventHandler(this.btn_上方相机拍照_Click);
+            // 
+            // groupPanel4
+            // 
+            this.groupPanel4.BackColor = System.Drawing.Color.White;
+            this.groupPanel4.ColorSchemeStyle = DevComponents.DotNetBar.eDotNetBarStyle.Office2007;
+            this.groupPanel4.Controls.Add(this.labelX10);
+            this.groupPanel4.Controls.Add(this.din_分数_圆定位_上方);
+            this.groupPanel4.Controls.Add(this.labelX14);
+            this.groupPanel4.Controls.Add(this.cbx_测试方向_圆定位_上方);
+            this.groupPanel4.Controls.Add(this.din_阈值_圆定位_上方);
+            this.groupPanel4.Controls.Add(this.labelX15);
+            this.groupPanel4.Controls.Add(this.din_半宽_圆定位_上方);
+            this.groupPanel4.Controls.Add(this.din_点数_圆定位_上方);
+            this.groupPanel4.Controls.Add(this.labelX16);
+            this.groupPanel4.Controls.Add(this.labelX17);
+            this.groupPanel4.Controls.Add(this.labelX18);
+            this.groupPanel4.Controls.Add(this.din_半高_圆定位_上方);
+            this.groupPanel4.DisabledBackColor = System.Drawing.Color.Empty;
+            this.groupPanel4.Location = new System.Drawing.Point(326, 558);
+            this.groupPanel4.Name = "groupPanel4";
+            this.groupPanel4.Size = new System.Drawing.Size(262, 128);
+            // 
+            // 
+            // 
+            this.groupPanel4.Style.BackColor2SchemePart = DevComponents.DotNetBar.eColorSchemePart.PanelBackground2;
+            this.groupPanel4.Style.BackColorGradientAngle = 90;
+            this.groupPanel4.Style.BackColorSchemePart = DevComponents.DotNetBar.eColorSchemePart.PanelBackground;
+            this.groupPanel4.Style.BorderBottom = DevComponents.DotNetBar.eStyleBorderType.Solid;
+            this.groupPanel4.Style.BorderBottomWidth = 1;
+            this.groupPanel4.Style.BorderColorSchemePart = DevComponents.DotNetBar.eColorSchemePart.PanelBorder;
+            this.groupPanel4.Style.BorderLeft = DevComponents.DotNetBar.eStyleBorderType.Solid;
+            this.groupPanel4.Style.BorderLeftWidth = 1;
+            this.groupPanel4.Style.BorderRight = DevComponents.DotNetBar.eStyleBorderType.Solid;
+            this.groupPanel4.Style.BorderRightWidth = 1;
+            this.groupPanel4.Style.BorderTop = DevComponents.DotNetBar.eStyleBorderType.Solid;
+            this.groupPanel4.Style.BorderTopWidth = 1;
+            this.groupPanel4.Style.CornerDiameter = 4;
+            this.groupPanel4.Style.CornerType = DevComponents.DotNetBar.eCornerType.Rounded;
+            this.groupPanel4.Style.TextAlignment = DevComponents.DotNetBar.eStyleTextAlignment.Center;
+            this.groupPanel4.Style.TextColorSchemePart = DevComponents.DotNetBar.eColorSchemePart.PanelText;
+            this.groupPanel4.Style.TextLineAlignment = DevComponents.DotNetBar.eStyleTextAlignment.Near;
+            // 
+            // 
+            // 
+            this.groupPanel4.StyleMouseDown.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            // 
+            // 
+            // 
+            this.groupPanel4.StyleMouseOver.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.groupPanel4.TabIndex = 199;
+            this.groupPanel4.Text = "参数";
+            // 
+            // labelX10
+            // 
+            this.labelX10.AutoSize = true;
+            this.labelX10.BackColor = System.Drawing.Color.Transparent;
+            // 
+            // 
+            // 
+            this.labelX10.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.labelX10.ForeColor = System.Drawing.Color.Black;
+            this.labelX10.Location = new System.Drawing.Point(150, 79);
+            this.labelX10.Name = "labelX10";
+            this.labelX10.Size = new System.Drawing.Size(54, 21);
+            this.labelX10.TabIndex = 176;
+            this.labelX10.Text = "分数：";
+            this.labelX10.TextAlignment = System.Drawing.StringAlignment.Far;
+            // 
+            // din_分数_圆定位_上方
+            // 
+            this.din_分数_圆定位_上方.BackColor = System.Drawing.Color.White;
+            // 
+            // 
+            // 
+            this.din_分数_圆定位_上方.BackgroundStyle.Class = "DateTimeInputBackground";
+            this.din_分数_圆定位_上方.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.din_分数_圆定位_上方.ButtonFreeText.Shortcut = DevComponents.DotNetBar.eShortcut.F2;
+            this.din_分数_圆定位_上方.DisplayFormat = "0.0";
+            this.din_分数_圆定位_上方.ForeColor = System.Drawing.Color.Black;
+            this.din_分数_圆定位_上方.Increment = 0.1D;
+            this.din_分数_圆定位_上方.Location = new System.Drawing.Point(200, 76);
+            this.din_分数_圆定位_上方.MaxValue = 1D;
+            this.din_分数_圆定位_上方.MinValue = 0.1D;
+            this.din_分数_圆定位_上方.Name = "din_分数_圆定位_上方";
+            this.din_分数_圆定位_上方.RightToLeft = System.Windows.Forms.RightToLeft.No;
+            this.din_分数_圆定位_上方.Size = new System.Drawing.Size(53, 25);
+            this.din_分数_圆定位_上方.TabIndex = 175;
+            this.din_分数_圆定位_上方.Value = 0.6D;
+            // 
+            // labelX14
+            // 
+            this.labelX14.BackColor = System.Drawing.Color.Transparent;
+            // 
+            // 
+            // 
+            this.labelX14.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.labelX14.ForeColor = System.Drawing.Color.Black;
+            this.labelX14.Location = new System.Drawing.Point(3, 3);
+            this.labelX14.Name = "labelX14";
+            this.labelX14.Size = new System.Drawing.Size(51, 23);
+            this.labelX14.TabIndex = 153;
+            this.labelX14.Text = "半高度";
+            this.labelX14.TextAlignment = System.Drawing.StringAlignment.Far;
+            // 
+            // cbx_测试方向_圆定位_上方
+            // 
+            this.cbx_测试方向_圆定位_上方.DisplayMember = "Text";
+            this.cbx_测试方向_圆定位_上方.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
+            this.cbx_测试方向_圆定位_上方.ForeColor = System.Drawing.Color.Black;
+            this.cbx_测试方向_圆定位_上方.FormattingEnabled = true;
+            this.cbx_测试方向_圆定位_上方.ItemHeight = 15;
+            this.cbx_测试方向_圆定位_上方.Items.AddRange(new object[] {
+            this.comboItem1,
+            this.comboItem2,
+            this.comboItem3});
+            this.cbx_测试方向_圆定位_上方.Location = new System.Drawing.Point(54, 76);
+            this.cbx_测试方向_圆定位_上方.Name = "cbx_测试方向_圆定位_上方";
+            this.cbx_测试方向_圆定位_上方.Size = new System.Drawing.Size(78, 21);
+            this.cbx_测试方向_圆定位_上方.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
+            this.cbx_测试方向_圆定位_上方.TabIndex = 165;
+            this.cbx_测试方向_圆定位_上方.Text = "由亮到暗";
+            // 
+            // comboItem1
+            // 
+            this.comboItem1.Text = "由亮到暗";
+            // 
+            // comboItem2
+            // 
+            this.comboItem2.Text = "由暗到亮";
+            // 
+            // comboItem3
+            // 
+            this.comboItem3.Text = "不分方向";
+            // 
+            // din_阈值_圆定位_上方
+            // 
+            this.din_阈值_圆定位_上方.BackColor = System.Drawing.Color.White;
+            // 
+            // 
+            // 
+            this.din_阈值_圆定位_上方.BackgroundStyle.Class = "DateTimeInputBackground";
+            this.din_阈值_圆定位_上方.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.din_阈值_圆定位_上方.ButtonFreeText.Shortcut = DevComponents.DotNetBar.eShortcut.F2;
+            this.din_阈值_圆定位_上方.DisplayFormat = "0";
+            this.din_阈值_圆定位_上方.ForeColor = System.Drawing.Color.Black;
+            this.din_阈值_圆定位_上方.Increment = 1D;
+            this.din_阈值_圆定位_上方.Location = new System.Drawing.Point(60, 40);
+            this.din_阈值_圆定位_上方.Name = "din_阈值_圆定位_上方";
+            this.din_阈值_圆定位_上方.Size = new System.Drawing.Size(53, 25);
+            this.din_阈值_圆定位_上方.TabIndex = 148;
+            this.din_阈值_圆定位_上方.Value = 20D;
+            // 
+            // labelX15
+            // 
+            this.labelX15.AutoSize = true;
+            this.labelX15.BackColor = System.Drawing.Color.Transparent;
+            // 
+            // 
+            // 
+            this.labelX15.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.labelX15.ForeColor = System.Drawing.Color.Black;
+            this.labelX15.Location = new System.Drawing.Point(3, 79);
+            this.labelX15.Name = "labelX15";
+            this.labelX15.Size = new System.Drawing.Size(54, 21);
+            this.labelX15.TabIndex = 164;
+            this.labelX15.Text = "方向：";
+            this.labelX15.TextAlignment = System.Drawing.StringAlignment.Far;
+            // 
+            // din_半宽_圆定位_上方
+            // 
+            this.din_半宽_圆定位_上方.BackColor = System.Drawing.Color.White;
+            // 
+            // 
+            // 
+            this.din_半宽_圆定位_上方.BackgroundStyle.Class = "DateTimeInputBackground";
+            this.din_半宽_圆定位_上方.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.din_半宽_圆定位_上方.ButtonFreeText.Shortcut = DevComponents.DotNetBar.eShortcut.F2;
+            this.din_半宽_圆定位_上方.DisplayFormat = "0";
+            this.din_半宽_圆定位_上方.ForeColor = System.Drawing.Color.Black;
+            this.din_半宽_圆定位_上方.Increment = 1D;
+            this.din_半宽_圆定位_上方.Location = new System.Drawing.Point(200, 3);
+            this.din_半宽_圆定位_上方.Name = "din_半宽_圆定位_上方";
+            this.din_半宽_圆定位_上方.RightToLeft = System.Windows.Forms.RightToLeft.No;
+            this.din_半宽_圆定位_上方.Size = new System.Drawing.Size(53, 25);
+            this.din_半宽_圆定位_上方.TabIndex = 149;
+            this.din_半宽_圆定位_上方.Value = 5D;
+            // 
+            // din_点数_圆定位_上方
+            // 
+            this.din_点数_圆定位_上方.BackColor = System.Drawing.Color.White;
+            // 
+            // 
+            // 
+            this.din_点数_圆定位_上方.BackgroundStyle.Class = "DateTimeInputBackground";
+            this.din_点数_圆定位_上方.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.din_点数_圆定位_上方.ButtonFreeText.Shortcut = DevComponents.DotNetBar.eShortcut.F2;
+            this.din_点数_圆定位_上方.DisplayFormat = "0";
+            this.din_点数_圆定位_上方.ForeColor = System.Drawing.Color.Black;
+            this.din_点数_圆定位_上方.Location = new System.Drawing.Point(200, 41);
+            this.din_点数_圆定位_上方.Name = "din_点数_圆定位_上方";
+            this.din_点数_圆定位_上方.Size = new System.Drawing.Size(53, 25);
+            this.din_点数_圆定位_上方.TabIndex = 163;
+            this.din_点数_圆定位_上方.Value = 80;
+            // 
+            // labelX16
+            // 
+            this.labelX16.BackColor = System.Drawing.Color.Transparent;
+            // 
+            // 
+            // 
+            this.labelX16.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.labelX16.ForeColor = System.Drawing.Color.Black;
+            this.labelX16.Location = new System.Drawing.Point(145, 3);
+            this.labelX16.Name = "labelX16";
+            this.labelX16.Size = new System.Drawing.Size(49, 23);
+            this.labelX16.TabIndex = 152;
+            this.labelX16.Text = "半宽度";
+            this.labelX16.TextAlignment = System.Drawing.StringAlignment.Far;
+            // 
+            // labelX17
+            // 
+            this.labelX17.BackColor = System.Drawing.Color.Transparent;
+            // 
+            // 
+            // 
+            this.labelX17.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.labelX17.ForeColor = System.Drawing.Color.Black;
+            this.labelX17.Location = new System.Drawing.Point(122, 40);
+            this.labelX17.Name = "labelX17";
+            this.labelX17.Size = new System.Drawing.Size(72, 23);
+            this.labelX17.TabIndex = 162;
+            this.labelX17.Text = "测试点数量";
+            this.labelX17.TextAlignment = System.Drawing.StringAlignment.Far;
+            // 
+            // labelX18
+            // 
+            this.labelX18.BackColor = System.Drawing.Color.Transparent;
+            // 
+            // 
+            // 
+            this.labelX18.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.labelX18.ForeColor = System.Drawing.Color.Black;
+            this.labelX18.Location = new System.Drawing.Point(3, 38);
+            this.labelX18.Name = "labelX18";
+            this.labelX18.Size = new System.Drawing.Size(61, 23);
+            this.labelX18.TabIndex = 151;
+            this.labelX18.Text = "灰度阈值";
+            // 
+            // din_半高_圆定位_上方
+            // 
+            this.din_半高_圆定位_上方.BackColor = System.Drawing.Color.White;
+            // 
+            // 
+            // 
+            this.din_半高_圆定位_上方.BackgroundStyle.Class = "DateTimeInputBackground";
+            this.din_半高_圆定位_上方.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+            this.din_半高_圆定位_上方.ButtonFreeText.Shortcut = DevComponents.DotNetBar.eShortcut.F2;
+            this.din_半高_圆定位_上方.DisplayFormat = "0";
+            this.din_半高_圆定位_上方.ForeColor = System.Drawing.Color.Black;
+            this.din_半高_圆定位_上方.Increment = 1D;
+            this.din_半高_圆定位_上方.Location = new System.Drawing.Point(60, 3);
+            this.din_半高_圆定位_上方.Name = "din_半高_圆定位_上方";
+            this.din_半高_圆定位_上方.Size = new System.Drawing.Size(53, 25);
+            this.din_半高_圆定位_上方.TabIndex = 150;
+            this.din_半高_圆定位_上方.Value = 20D;
+            // 
+            // btn_绘制圆_圆定位_上方
+            // 
+            this.btn_绘制圆_圆定位_上方.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
+            this.btn_绘制圆_圆定位_上方.BackColor = System.Drawing.Color.Transparent;
+            this.btn_绘制圆_圆定位_上方.Checked = true;
+            this.btn_绘制圆_圆定位_上方.ColorTable = DevComponents.DotNetBar.eButtonColor.Blue;
+            this.btn_绘制圆_圆定位_上方.FocusCuesEnabled = false;
+            this.btn_绘制圆_圆定位_上方.Location = new System.Drawing.Point(629, 617);
+            this.btn_绘制圆_圆定位_上方.Name = "btn_绘制圆_圆定位_上方";
+            this.btn_绘制圆_圆定位_上方.Shape = new DevComponents.DotNetBar.RoundRectangleShapeDescriptor(6);
+            this.btn_绘制圆_圆定位_上方.Size = new System.Drawing.Size(75, 48);
+            this.btn_绘制圆_圆定位_上方.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
+            this.btn_绘制圆_圆定位_上方.SubItemsExpandWidth = 0;
+            this.btn_绘制圆_圆定位_上方.Symbol = "";
+            this.btn_绘制圆_圆定位_上方.SymbolSize = 12F;
+            this.btn_绘制圆_圆定位_上方.TabIndex = 200;
+            this.btn_绘制圆_圆定位_上方.Text = "画圆";
+            this.btn_绘制圆_圆定位_上方.TextAlignment = DevComponents.DotNetBar.eButtonTextAlignment.Left;
+            this.btn_绘制圆_圆定位_上方.Tooltip = "感兴趣区域";
+            this.btn_绘制圆_圆定位_上方.Click += new System.EventHandler(this.btn_绘制圆_圆定位_上方_Click);
+            // 
+            // btn_测试_圆定位_上方
+            // 
+            this.btn_测试_圆定位_上方.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
+            this.btn_测试_圆定位_上方.BackColor = System.Drawing.SystemColors.Control;
+            this.btn_测试_圆定位_上方.Checked = true;
+            this.btn_测试_圆定位_上方.ColorTable = DevComponents.DotNetBar.eButtonColor.Blue;
+            this.btn_测试_圆定位_上方.FocusCuesEnabled = false;
+            this.btn_测试_圆定位_上方.Location = new System.Drawing.Point(711, 618);
+            this.btn_测试_圆定位_上方.Name = "btn_测试_圆定位_上方";
+            this.btn_测试_圆定位_上方.Shape = new DevComponents.DotNetBar.RoundRectangleShapeDescriptor(6);
+            this.btn_测试_圆定位_上方.Size = new System.Drawing.Size(75, 48);
+            this.btn_测试_圆定位_上方.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
+            this.btn_测试_圆定位_上方.SubItemsExpandWidth = 0;
+            this.btn_测试_圆定位_上方.Symbol = "";
+            this.btn_测试_圆定位_上方.SymbolSize = 12F;
+            this.btn_测试_圆定位_上方.TabIndex = 201;
+            this.btn_测试_圆定位_上方.Text = "测试";
+            this.btn_测试_圆定位_上方.Tooltip = "测试";
+            this.btn_测试_圆定位_上方.Click += new System.EventHandler(this.btn_测试_圆定位_上方_Click);
+            // 
+            // btn_OpenImageUP
+            // 
+            this.btn_OpenImageUP.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
+            this.btn_OpenImageUP.ColorTable = DevComponents.DotNetBar.eButtonColor.Orange;
+            this.btn_OpenImageUP.FocusCuesEnabled = false;
+            this.btn_OpenImageUP.HotTrackingStyle = DevComponents.DotNetBar.eHotTrackingStyle.Color;
+            this.btn_OpenImageUP.Location = new System.Drawing.Point(179, 621);
+            this.btn_OpenImageUP.Name = "btn_OpenImageUP";
+            this.btn_OpenImageUP.Size = new System.Drawing.Size(44, 42);
+            this.btn_OpenImageUP.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
+            this.btn_OpenImageUP.Symbol = "";
+            this.btn_OpenImageUP.SymbolColor = System.Drawing.Color.FromArgb(((int)(((byte)(255)))), ((int)(((byte)(128)))), ((int)(((byte)(0)))));
+            this.btn_OpenImageUP.TabIndex = 202;
+            this.btn_OpenImageUP.Tooltip = "打开图像";
+            this.btn_OpenImageUP.Click += new System.EventHandler(this.btn_OpenImageUP_Click);
+            // 
+            // btn_NoneImage
+            // 
+            this.btn_NoneImage.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
+            this.btn_NoneImage.ColorTable = DevComponents.DotNetBar.eButtonColor.Orange;
+            this.btn_NoneImage.FocusCuesEnabled = false;
+            this.btn_NoneImage.Font = new System.Drawing.Font("宋体", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
+            this.btn_NoneImage.HotTrackingStyle = DevComponents.DotNetBar.eHotTrackingStyle.Color;
+            this.btn_NoneImage.Location = new System.Drawing.Point(229, 622);
+            this.btn_NoneImage.Name = "btn_NoneImage";
+            this.btn_NoneImage.Size = new System.Drawing.Size(44, 42);
+            this.btn_NoneImage.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
+            this.btn_NoneImage.Symbol = "";
+            this.btn_NoneImage.SymbolColor = System.Drawing.Color.FromArgb(((int)(((byte)(255)))), ((int)(((byte)(128)))), ((int)(((byte)(0)))));
+            this.btn_NoneImage.TabIndex = 204;
+            this.btn_NoneImage.Tooltip = "取消";
+            this.btn_NoneImage.Click += new System.EventHandler(this.btn_NoneImage_Click);
+            // 
+            // hWindow_Final1
+            // 
+            this.hWindow_Final1.BackColor = System.Drawing.Color.Transparent;
+            this.hWindow_Final1.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
+            this.hWindow_Final1.brush_region = null;
+            this.hWindow_Final1.DrawModel = false;
+            this.hWindow_Final1.final_region = null;
+            this.hWindow_Final1.Image = null;
+            this.hWindow_Final1.Location = new System.Drawing.Point(5, 13);
+            this.hWindow_Final1.Margin = new System.Windows.Forms.Padding(4, 4, 4, 4);
+            this.hWindow_Final1.Name = "hWindow_Final1";
+            this.hWindow_Final1.Size = new System.Drawing.Size(673, 543);
+            this.hWindow_Final1.TabIndex = 206;
+            // 
+            // dgv_A3
+            // 
+            this.dgv_A3.AllowUserToAddRows = false;
+            this.dgv_A3.AllowUserToDeleteRows = false;
+            this.dgv_A3.AllowUserToResizeRows = false;
+            this.dgv_A3.Anchor = System.Windows.Forms.AnchorStyles.None;
+            this.dgv_A3.BackgroundColor = System.Drawing.Color.White;
+            this.dgv_A3.BorderStyle = System.Windows.Forms.BorderStyle.None;
+            this.dgv_A3.ColumnHeadersHeight = 30;
+            this.dgv_A3.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
+            this.col_LineNo_A3,
+            this.col_StartX_A3,
+            this.col_StartY_A3,
+            this.col_StartAct_A3,
+            this.col_EndX_A3,
+            this.col_EndY_A3,
+            this.col_EndAct_A3});
+            //===== 2026-11-27 修改：上面列集合已改为 7 列（线号 + 起点XY + 起点动作 + 终点XY + 终点动作）=====
+            //  被去掉的三列（LinePara 里没有对应字段）旧代码原样保留在下面注释里：
+            //this.col_UsePos_A3,
+            //this.col_DispenseZ_A3,
+            //this.col_Speed_A3
+            //（旧代码最后一行本来带右括号收尾，这里已由上面 col_EndAct_A3 那一行闭合）
+            this.dgv_A3.Location = new System.Drawing.Point(685, 19);
+            this.dgv_A3.MultiSelect = false;
+            this.dgv_A3.Name = "dgv_A3";
+            this.dgv_A3.RowHeadersVisible = false;
+            this.dgv_A3.RowHeadersWidth = 51;
+            this.dgv_A3.RowTemplate.Height = 23;
+            this.dgv_A3.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
+            this.dgv_A3.Size = new System.Drawing.Size(799, 297);
+            this.dgv_A3.TabIndex = 207;
+            // 
+            // col_LineNo_A3
+            // 
+            this.col_LineNo_A3.HeaderText = "线号";
+            this.col_LineNo_A3.MinimumWidth = 6;
+            this.col_LineNo_A3.Name = "col_LineNo_A3";
+            this.col_LineNo_A3.ReadOnly = true;
+            this.col_LineNo_A3.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            this.col_LineNo_A3.Width = 55;
+            // 
+            // col_UsePos_A3
+            // 
+            //===== 2026-11-27 修改："启用"列已去掉（LinePara 里没有该字段），旧定义原样保留但注释 =====
+            //this.col_UsePos_A3.HeaderText = "启用";
+            //this.col_UsePos_A3.MinimumWidth = 6;
+            //this.col_UsePos_A3.Name = "col_UsePos_A3";
+            //this.col_UsePos_A3.Width = 55;
+            // 
+            // col_StartX_A3
+            // 
+            dataGridViewCellStyle1.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
+            this.col_StartX_A3.DefaultCellStyle = dataGridViewCellStyle1;
+            this.col_StartX_A3.HeaderText = "起点X";
+            this.col_StartX_A3.MinimumWidth = 6;
+            this.col_StartX_A3.Name = "col_StartX_A3";
+            this.col_StartX_A3.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            this.col_StartX_A3.Width = 95;
+            // 
+            // col_StartY_A3
+            // 
+            dataGridViewCellStyle2.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
+            this.col_StartY_A3.DefaultCellStyle = dataGridViewCellStyle2;
+            this.col_StartY_A3.HeaderText = "起点Y";
+            this.col_StartY_A3.MinimumWidth = 6;
+            this.col_StartY_A3.Name = "col_StartY_A3";
+            this.col_StartY_A3.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            this.col_StartY_A3.Width = 95;
+            // 
+            // col_EndX_A3
+            // 
+            dataGridViewCellStyle3.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
+            this.col_EndX_A3.DefaultCellStyle = dataGridViewCellStyle3;
+            this.col_EndX_A3.HeaderText = "终点X";
+            this.col_EndX_A3.MinimumWidth = 6;
+            this.col_EndX_A3.Name = "col_EndX_A3";
+            this.col_EndX_A3.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            this.col_EndX_A3.Width = 95;
+            // 
+            // col_EndY_A3
+            // 
+            dataGridViewCellStyle4.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
+            this.col_EndY_A3.DefaultCellStyle = dataGridViewCellStyle4;
+            this.col_EndY_A3.HeaderText = "终点Y";
+            this.col_EndY_A3.MinimumWidth = 6;
+            this.col_EndY_A3.Name = "col_EndY_A3";
+            this.col_EndY_A3.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            this.col_EndY_A3.Width = 95;
+            // 
+            // col_StartAct_A3
+            // 
+            //===== 2026-11-27 修改：新增"起点动作"下拉列（对应 LinePara.StartStation：0 无动作 / 1 开胶 / 2 关胶）=====
+            //  用下拉而不是数字，现场不会填错值；取值/回填的转换在窗体代码里做（GetActIndex / SetActValue）。
+            this.col_StartAct_A3.DefaultCellStyle.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
+            this.col_StartAct_A3.DisplayStyle = System.Windows.Forms.DataGridViewComboBoxDisplayStyle.ComboBox;
+            this.col_StartAct_A3.DisplayStyleForCurrentCellOnly = true;
+            this.col_StartAct_A3.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.col_StartAct_A3.HeaderText = "起点动作";
+            this.col_StartAct_A3.Items.Add("无动作");
+            this.col_StartAct_A3.Items.Add("开胶");
+            this.col_StartAct_A3.Items.Add("关胶");
+            this.col_StartAct_A3.MinimumWidth = 6;
+            this.col_StartAct_A3.Name = "col_StartAct_A3";
+            this.col_StartAct_A3.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            this.col_StartAct_A3.Width = 90;
+            // 
+            // col_EndAct_A3
+            // 
+            //===== 2026-11-27 修改：新增"终点动作"下拉列（对应 LinePara.EndStation：0 无动作 / 1 开胶 / 2 关胶）=====
+            this.col_EndAct_A3.DefaultCellStyle.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
+            this.col_EndAct_A3.DisplayStyle = System.Windows.Forms.DataGridViewComboBoxDisplayStyle.ComboBox;
+            this.col_EndAct_A3.DisplayStyleForCurrentCellOnly = true;
+            this.col_EndAct_A3.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.col_EndAct_A3.HeaderText = "终点动作";
+            this.col_EndAct_A3.Items.Add("无动作");
+            this.col_EndAct_A3.Items.Add("开胶");
+            this.col_EndAct_A3.Items.Add("关胶");
+            this.col_EndAct_A3.MinimumWidth = 6;
+            this.col_EndAct_A3.Name = "col_EndAct_A3";
+            this.col_EndAct_A3.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            this.col_EndAct_A3.Width = 90;
+            // 
+            // col_DispenseZ_A3
+            // 
+            //===== 2026-11-27 修改："点胶Z"列已去掉（LinePara 里没有该字段），旧定义原样保留但注释 =====
+            //dataGridViewCellStyle5.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
+            //this.col_DispenseZ_A3.DefaultCellStyle = dataGridViewCellStyle5;
+            //this.col_DispenseZ_A3.HeaderText = "点胶Z";
+            //this.col_DispenseZ_A3.MinimumWidth = 6;
+            //this.col_DispenseZ_A3.Name = "col_DispenseZ_A3";
+            //this.col_DispenseZ_A3.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            //this.col_DispenseZ_A3.Width = 95;
+            // 
+            // col_Speed_A3
+            // 
+            //===== 2026-11-27 修改："点胶速度"列已去掉（LinePara 里没有该字段），旧定义原样保留但注释 =====
+            //dataGridViewCellStyle6.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
+            //this.col_Speed_A3.DefaultCellStyle = dataGridViewCellStyle6;
+            //this.col_Speed_A3.HeaderText = "点胶速度";
+            //this.col_Speed_A3.MinimumWidth = 6;
+            //this.col_Speed_A3.Name = "col_Speed_A3";
+            //this.col_Speed_A3.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            //this.col_Speed_A3.Width = 95;
+            // 
+            // Form_DispensTeach
+            // 
+            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
+            this.ClientSize = new System.Drawing.Size(1515, 701);
+            //===== 2026-11-27 修改：新增的两个按钮要挂到窗体上 =====
+            this.Controls.Add(this.btn_AddLine);
+            this.Controls.Add(this.btn_DelLine);
+            this.Controls.Add(this.dgv_A3);
+            this.Controls.Add(this.btn_NoneImage);
+            this.Controls.Add(this.btn_上方相机拍照);
+            this.Controls.Add(this.btn_OpenImageUP);
+            this.Controls.Add(this.groupPanel4);
+            this.Controls.Add(this.btn_绘制圆_圆定位_上方);
+            this.Controls.Add(this.btn_测试_圆定位_上方);
+            this.Controls.Add(this.hWindow_Final1);
+            this.Controls.Add(this.btn_SavePara);
+            this.DoubleBuffered = true;
+            this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;
+            this.MaximizeBox = false;
+            this.MinimizeBox = false;
+            this.Name = "Form_DispensTeach";
+            //===== 2026-11-27 修改：本窗口内容已从"吸嘴放料关系标定"改为"点胶轨迹示教"，标题跟着改 =====
+            //this.Text = "吸嘴放料关系标定窗口";
+            this.Text = "点胶轨迹示教";
+            this.TopMost = true;
+            this.Load += new System.EventHandler(this.Form_UpDownRelation_Load);
+            this.groupPanel4.ResumeLayout(false);
+            this.groupPanel4.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.din_分数_圆定位_上方)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.din_阈值_圆定位_上方)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.din_半宽_圆定位_上方)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.din_点数_圆定位_上方)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.din_半高_圆定位_上方)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.dgv_A3)).EndInit();
+            this.ResumeLayout(false);
+
+        }
+
+        #endregion
+
+
+        private DevComponents.DotNetBar.LabelX labelX1;
+        private DevComponents.DotNetBar.LabelX labelX2;
+        private DevComponents.DotNetBar.ButtonX btn_SavePara;
+        private System.Windows.Forms.Timer timer1;
+        private DevComponents.DotNetBar.ButtonX btn_上方相机拍照;
+        private DevComponents.DotNetBar.Controls.GroupPanel groupPanel4;
+        private DevComponents.DotNetBar.LabelX labelX10;
+        private DevComponents.Editors.DoubleInput din_分数_圆定位_上方;
+        private DevComponents.DotNetBar.LabelX labelX14;
+        private DevComponents.DotNetBar.Controls.ComboBoxEx cbx_测试方向_圆定位_上方;
+        private DevComponents.Editors.ComboItem comboItem1;
+        private DevComponents.Editors.ComboItem comboItem2;
+        private DevComponents.Editors.ComboItem comboItem3;
+        private DevComponents.Editors.DoubleInput din_阈值_圆定位_上方;
+        private DevComponents.DotNetBar.LabelX labelX15;
+        private DevComponents.Editors.DoubleInput din_半宽_圆定位_上方;
+        private DevComponents.Editors.IntegerInput din_点数_圆定位_上方;
+        private DevComponents.DotNetBar.LabelX labelX16;
+        private DevComponents.DotNetBar.LabelX labelX17;
+        private DevComponents.DotNetBar.LabelX labelX18;
+        private DevComponents.Editors.DoubleInput din_半高_圆定位_上方;
+        private DevComponents.DotNetBar.ButtonX btn_绘制圆_圆定位_上方;
+        private DevComponents.DotNetBar.ButtonX btn_测试_圆定位_上方;
+        private DevComponents.DotNetBar.ButtonX btn_OpenImageUP;
+        private DevComponents.DotNetBar.ButtonX btn_NoneImage;
+        private ChoiceTech.Halcon.Control.HWindow_Final hWindow_Final1;
+        private System.Windows.Forms.DataGridView dgv_A3;
+        private System.Windows.Forms.DataGridViewTextBoxColumn col_LineNo_A3;
+        //===== 2026-11-27 修改：列字段跟着表格列一起调整 =====
+        //  去掉的三个（LinePara 里没有对应字段）：col_UsePos_A3 / col_DispenseZ_A3 / col_Speed_A3
+        //  新增的两个（对应 StartStation / EndStation 下拉）：
+        private System.Windows.Forms.DataGridViewComboBoxColumn col_StartAct_A3;
+        private System.Windows.Forms.DataGridViewComboBoxColumn col_EndAct_A3;
+        //private System.Windows.Forms.DataGridViewCheckBoxColumn col_UsePos_A3;
+        private System.Windows.Forms.DataGridViewTextBoxColumn col_StartX_A3;
+        private System.Windows.Forms.DataGridViewTextBoxColumn col_StartY_A3;
+        private System.Windows.Forms.DataGridViewTextBoxColumn col_EndX_A3;
+        private System.Windows.Forms.DataGridViewTextBoxColumn col_EndY_A3;
+        //private System.Windows.Forms.DataGridViewTextBoxColumn col_DispenseZ_A3;
+        //private System.Windows.Forms.DataGridViewTextBoxColumn col_Speed_A3;
+        //===== 2026-11-27 修改：新增【增加轨迹】【删除轨迹】两个按钮 =====
+        private DevComponents.DotNetBar.ButtonX btn_AddLine;
+        private DevComponents.DotNetBar.ButtonX btn_DelLine;
+    }
+}

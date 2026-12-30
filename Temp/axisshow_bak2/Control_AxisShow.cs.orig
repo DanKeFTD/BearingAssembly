@@ -1,0 +1,145 @@
+﻿using DevComponents.DotNetBar;
+using MotionCardDll.YK;
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Data;
+using System.Drawing;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace AttachMachine
+{
+    public partial class Control_AxisShow : UserControl
+    {
+        public delegate void AxisMotStuDispDelegate();
+        public Dictionary<YKAxis, LabelX> AxisLabelXDic = new Dictionary<YKAxis, LabelX>();
+        public Control_AxisShow()
+        {
+            InitializeComponent();
+            InitialAxisPosPara();
+        }
+        private void Control_AxisShow_Load(object sender, EventArgs e)
+        {
+
+        }
+        public void InitialAxisPosPara()
+        {
+            AxisLabelXDic.Clear();
+            IOControPara LabelPare = new IOControPara();   //这里利用了IO界面，Input标签自动生成处理对象
+            LabelPare.Col =7;
+            LabelPare.ControlWidth = 250;
+            LabelPare.ControlHeight = 21;
+            LabelPare.DisUPDowRowDis = 5;
+            LabelPare.ColCap = 15;
+            LabelPare.RowGap = 2;
+            LabelPare.startX = 2; //初始位置
+            LabelPare.startY = 2;
+            LabelPare.PanelWidth = this.panel1.Width;
+
+            for (int i = 0; i < MainData.vAxis.Length; i++)
+            {
+                LabelX labelX = new LabelX();
+                labelX.BackColor = System.Drawing.Color.White;
+                labelX.BackgroundStyle.CornerType = DevComponents.DotNetBar.eCornerType.Square;
+                //labelX.Font = new System.Drawing.Font("微软雅黑", 10F);
+                labelX.Font = new System.Drawing.Font("微软雅黑", 9F, System.Drawing.FontStyle.Bold);
+                labelX.ForeColor = System.Drawing.Color.Black;
+                labelX.Margin = new System.Windows.Forms.Padding(4, 4, 4, 4);
+
+                int X = 0;
+                int Y = 0;
+                LabelPare.indexCol = i;
+                LabelPare.indexRow = 0;
+                LabelPare.PortNo = i;
+                LabelPare.GetAxisLocatePos(ref X, ref Y);
+
+                labelX.Size = new System.Drawing.Size(LabelPare.ControlWidth, LabelPare.ControlHeight);
+                labelX.Location = new System.Drawing.Point(X, Y);
+                labelX.Visible = true;
+                labelX.Text = MainData.vAxis[i].m_strName;
+
+                this.panel1.Controls.Add(labelX);
+                AxisLabelXDic.Add(MainData.vAxis[i], labelX);
+            }
+            this.panel1.ForeColor = System.Drawing.Color.Black;
+            this.panel1.Location = new System.Drawing.Point(4, 4);
+        }
+
+
+        //轴位置显示
+        public void AxisMotionStuDispFun()
+        {
+            if (InvokeRequired)
+            {
+                AxisMotStuDispDelegate d = new AxisMotStuDispDelegate(AxisMotionStuDispFun);
+                BeginInvoke(d, new Object[] {});
+                return;
+            }
+
+            for (int i = 0; i < MainData.vAxis.Length; i++)
+            {
+                if (AxisLabelXDic.ContainsKey(MainData.vAxis[i]))
+                {
+                    string unit = "mm";
+                    if (MainData.vAxis[i].movStyle == YKAxis.MovStyle.Rotate)
+                    {
+                        unit = "deg";
+                    }
+                    AxisLabelXDic[MainData.vAxis[i]].Text = $"[{MainData.vAxis[i].m_AxisID}]{MainData.vAxis[i].m_strName}][C:" + MainData.vAxis[i].m_NowPosMm.ToString("0.000") + "/T:" + MainData.vAxis[i].m_TarPosMm.ToString("0.000") + unit+"]";
+                }
+            }
+            
+            //if (Para_System.bRobotCurPos||true)
+            //{
+            //    //MainData.RobotComm.GetRobotCurPos(MainData.CurRobotPos);
+            //    label_Robot.Text = $"Robot(x-y-z-a-b-c-cs):{MainData.CurRobotPos.X.ToString("#0.00")}/{MainData.CurRobotPos.Y.ToString("#0.00")}/{MainData.CurRobotPos.Z.ToString("#0.00")}/{MainData.CurRobotPos.A.ToString("#0.00")}/{MainData.CurRobotPos.B.ToString("#0.00")}/{MainData.CurRobotPos.C.ToString("#0.00")}/{MainData.CurRobotPos.CS.ToString("#0.00")}";
+            //}
+            //else 
+            //{
+
+            //    label_Robot.Text = "未启用实时获取机械臂坐标";
+            //}
+       
+                //背景颜色显示
+                ShowBackColor();     
+        }
+        //轴标签背景颜色显示
+        private void ShowBackColor()
+        {
+            for (int i = 0; i < MainData.vAxis.Length; i++)
+            {
+                if (AxisLabelXDic.ContainsKey(MainData.vAxis[i]))
+                {
+                    if (!MainData.vAxis[i].SVON || MainData.vAxis[i].ALM || MainData.vAxis[i].PEL || MainData.vAxis[i].NEL || MainData.vAxis[i].SPEL || MainData.vAxis[i].SNEL)
+                    {
+                        AxisLabelXDic[MainData.vAxis[i]].BackColor = Color.Red;
+                    }
+                    else
+                    {
+                        if (!MainData.vAxis[i].m_bHomeDone && MainData.vAxis[i].m_HomeNeedHm)
+                        {
+                            if (MainData.vAxis[i].CheckAxisHomeModeIsHm())
+                            {
+                                AxisLabelXDic[MainData.vAxis[i]].BackColor = Color.Yellow;
+                            }
+                        }
+                        else 
+                        {
+                            AxisLabelXDic[MainData.vAxis[i]].BackColor = MainData.vAxis[i].m_bInTarPos ? Color.LightGreen : Color.Silver;
+                        }
+                       
+                    }
+                    
+                }
+            }
+        }
+
+        private void timer1_Tick(object sender, EventArgs e)
+        {
+            this.AxisMotionStuDispFun();
+        }
+    }
+}

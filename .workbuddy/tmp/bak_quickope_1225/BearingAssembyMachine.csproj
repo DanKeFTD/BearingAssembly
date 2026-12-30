@@ -1,0 +1,1159 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003" ToolsVersion="12.0">
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProductVersion>8.0.50727</ProductVersion>
+    <SchemaVersion>2.0</SchemaVersion>
+    <ProjectGuid>{F3B8803F-5231-4D54-B588-10BB340890A5}</ProjectGuid>
+    <OutputType>WinExe</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>AttachMachine</RootNamespace>
+    <AssemblyName>BearingAssembly</AssemblyName>
+    <TargetFrameworkVersion>v4.6.1</TargetFrameworkVersion>
+    <FileUpgradeFlags>
+    </FileUpgradeFlags>
+    <UpgradeBackupLocation>
+    </UpgradeBackupLocation>
+    <OldToolsVersion>4.0</OldToolsVersion>
+    <TargetFrameworkProfile />
+    <IsWebBootstrapper>false</IsWebBootstrapper>
+    <PublishUrl>发布\</PublishUrl>
+    <Install>true</Install>
+    <InstallFrom>Disk</InstallFrom>
+    <UpdateEnabled>false</UpdateEnabled>
+    <UpdateMode>Foreground</UpdateMode>
+    <UpdateInterval>7</UpdateInterval>
+    <UpdateIntervalUnits>Days</UpdateIntervalUnits>
+    <UpdatePeriodically>false</UpdatePeriodically>
+    <UpdateRequired>false</UpdateRequired>
+    <MapFileExtensions>true</MapFileExtensions>
+    <ApplicationRevision>0</ApplicationRevision>
+    <ApplicationVersion>1.0.0.%2a</ApplicationVersion>
+    <UseApplicationTrust>false</UseApplicationTrust>
+    <BootstrapperEnabled>true</BootstrapperEnabled>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <Prefer32Bit>false</Prefer32Bit>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+    <PlatformTarget>x86</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>None</ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ApplicationIcon>
+    </ApplicationIcon>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x86'">
+    <DebugSymbols>true</DebugSymbols>
+    <OutputPath>bin\x86\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DebugType>full</DebugType>
+    <PlatformTarget>x86</PlatformTarget>
+    <ErrorReport>prompt</ErrorReport>
+    <CodeAnalysisRuleSet>MinimumRecommendedRules.ruleset</CodeAnalysisRuleSet>
+    <UseVSHostingProcess>false</UseVSHostingProcess>
+    <RunCodeAnalysis>false</RunCodeAnalysis>
+    <GenerateSerializationAssemblies>Off</GenerateSerializationAssemblies>
+    <Prefer32Bit>false</Prefer32Bit>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x86'">
+    <OutputPath>bin\x86\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <Optimize>true</Optimize>
+    <DebugType>pdbonly</DebugType>
+    <PlatformTarget>x86</PlatformTarget>
+    <ErrorReport>prompt</ErrorReport>
+    <CodeAnalysisRuleSet>MinimumRecommendedRules.ruleset</CodeAnalysisRuleSet>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Prefer32Bit>false</Prefer32Bit>
+  </PropertyGroup>
+  <PropertyGroup>
+    <StartupObject>AttachMachine.Program</StartupObject>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
+    <DebugSymbols>true</DebugSymbols>
+    <OutputPath>..\x64\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <DebugType>full</DebugType>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>7.3</LangVersion>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>3</WarningLevel>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
+    <OutputPath>bin\x64\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <Optimize>true</Optimize>
+    <DebugType>pdbonly</DebugType>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>7.3</LangVersion>
+    <ErrorReport>prompt</ErrorReport>
+  </PropertyGroup>
+  <PropertyGroup>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="AttachArithmetic, Version=1.0.0.0, Culture=neutral, processorArchitecture=MSIL">
+      <SpecificVersion>False</SpecificVersion>
+      <HintPath>bin\Debug\AttachArithmetic.dll</HintPath>
+    </Reference>
+    <Reference Include="Class_hugo, Version=1.0.0.0, Culture=neutral, processorArchitecture=MSIL">
+      <SpecificVersion>False</SpecificVersion>
+      <HintPath>bin\x86\Debug\Class_hugo.dll</HintPath>
+    </Reference>
+    <Reference Include="Cognex.DataMan.SDK.Discovery.PC, Version=5.6.3.122, Culture=neutral, PublicKeyToken=9f98866f2a3a2e78, processorArchitecture=MSIL">
+      <SpecificVersion>False</SpecificVersion>
+      <HintPath>..\x64\Debug\Cognex.DataMan.SDK.Discovery.PC.dll</HintPath>
+    </Reference>
+    <Reference Include="Cognex.DataMan.SDK.PC, Version=5.6.3.122, Culture=neutral, PublicKeyToken=9f98866f2a3a2e78, processorArchitecture=MSIL">
+      <SpecificVersion>False</SpecificVersion>
+      <HintPath>..\x64\Debug\Cognex.DataMan.SDK.PC.dll</HintPath>
+    </Reference>
+    <Reference Include="Cognex.DataMan.SDK.Utils.PC, Version=5.6.3.122, Culture=neutral, processorArchitecture=MSIL">
+      <SpecificVersion>False</SpecificVersion>
+      <HintPath>..\x64\Debug\Cognex.DataMan.SDK.Utils.PC.dll</HintPath>
+    </Reference>
+    <Reference Include="CsvHelper, Version=33.0.0.0, Culture=neutral, PublicKeyToken=8c4959082be5c823, processorArchitecture=MSIL">
+      <HintPath>..\packages\CsvHelper.33.1.0\lib\netstandard2.0\CsvHelper.dll</HintPath>
+    </Reference>
+    <Reference Include="DevComponents.Charts.Design, Version=12.8.0.6, Culture=neutral, PublicKeyToken=90f470f34c89ccaf, processorArchitecture=MSIL" />
+    <Reference Include="DevComponents.DotNetBar.Charts, Version=12.8.0.6, Culture=neutral, PublicKeyToken=7eb7c3a35b91de04" />
+    <Reference Include="DevComponents.DotNetBar.Keyboard, Version=12.8.0.6, Culture=neutral, PublicKeyToken=7eb7c3a35b91de04, processorArchitecture=MSIL" />
+    <Reference Include="DevComponents.DotNetBar.Layout, Version=12.8.0.6, Culture=neutral, PublicKeyToken=7eb7c3a35b91de04, processorArchitecture=MSIL" />
+    <Reference Include="DevComponents.DotNetBar.SuperGrid, Version=12.8.0.6, Culture=neutral, PublicKeyToken=7eb7c3a35b91de04, processorArchitecture=MSIL" />
+    <Reference Include="DevComponents.DotNetBar2, Version=12.8.0.6, Culture=neutral, PublicKeyToken=7eb7c3a35b91de04, processorArchitecture=MSIL">
+      <SpecificVersion>False</SpecificVersion>
+      <HintPath>C:\Program Files (x86)\DotNetBar for Windows Forms\DevComponents.DotNetBar2.dll</HintPath>
+    </Reference>
+    <Reference Include="DevComponents.Instrumentation, Version=12.8.0.6, Culture=neutral, PublicKeyToken=f90dc37c26666a67" />
+    <Reference Include="EPPlus, Version=4.5.3.3, Culture=neutral, PublicKeyToken=ea159fdaa78159a1, processorArchitecture=MSIL">
+      <HintPath>..\packages\EPPlus.4.5.3.3\lib\net40\EPPlus.dll</HintPath>
+    </Reference>
+    <Reference Include="EPPlus.Interfaces, Version=8.4.0.0, Culture=neutral, PublicKeyToken=a694d7f3b0907a61, processorArchitecture=MSIL">
+      <HintPath>..\packages\EPPlus.Interfaces.8.4.0\lib\net35\EPPlus.Interfaces.dll</HintPath>
+    </Reference>
+    <Reference Include="halcondotnet, Version=17.12.0.0, Culture=neutral, PublicKeyToken=4973bed59ddbf2b8, processorArchitecture=MSIL">
+      <SpecificVersion>False</SpecificVersion>
+      <HintPath>bin\x64\Debug\halcondotnet.dll</HintPath>
+    </Reference>
+    <Reference Include="Keyence.AutoID.SDK, Version=2.0.0.0, Culture=neutral, processorArchitecture=AMD64">
+      <SpecificVersion>False</SpecificVersion>
+      <HintPath>..\x64\Debug\x64\Keyence.AutoID.SDK.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Bcl.AsyncInterfaces, Version=8.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Bcl.AsyncInterfaces.8.0.0\lib\netstandard2.0\Microsoft.Bcl.AsyncInterfaces.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Bcl.HashCode, Version=1.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Bcl.HashCode.1.1.1\lib\net461\Microsoft.Bcl.HashCode.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="MvCameraControl.Net, Version=3.0.0.2, Culture=neutral, processorArchitecture=x86">
+      <SpecificVersion>False</SpecificVersion>
+      <HintPath>bin\x86\Debug\MvCameraControl.Net.dll</HintPath>
+    </Reference>
+    <Reference Include="MvCodeReaderSDK.Net, Version=1.5.3.2, Culture=neutral, processorArchitecture=AMD64">
+      <SpecificVersion>False</SpecificVersion>
+      <HintPath>..\x64\Debug\MvCodeReaderSDK.Net.dll</HintPath>
+    </Reference>
+    <Reference Include="MyControl, Version=1.0.0.0, Culture=neutral, processorArchitecture=MSIL">
+      <SpecificVersion>False</SpecificVersion>
+      <HintPath>..\x64\Debug\MyControl.dll</HintPath>
+    </Reference>
+    <Reference Include="Newtonsoft.Json, Version=13.0.0.0, Culture=neutral, PublicKeyToken=30ad4fe6b2a6aeed, processorArchitecture=MSIL">
+      <HintPath>..\packages\Newtonsoft.Json.13.0.3\lib\net45\Newtonsoft.Json.dll</HintPath>
+    </Reference>
+    <Reference Include="NModbus4, Version=2.1.0.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>..\packages\NModbus4.2.1.0\lib\net40\NModbus4.dll</HintPath>
+    </Reference>
+    <Reference Include="NPOI, Version=2.2.1.0, Culture=neutral, PublicKeyToken=0df73ec7942b34e1, processorArchitecture=MSIL">
+      <SpecificVersion>False</SpecificVersion>
+      <HintPath>..\x64\Debug\NPOI.dll</HintPath>
+    </Reference>
+    <Reference Include="NPOI.OOXML, Version=2.2.1.0, Culture=neutral, PublicKeyToken=0df73ec7942b34e1, processorArchitecture=MSIL">
+      <SpecificVersion>False</SpecificVersion>
+      <HintPath>..\x64\Debug\NPOI.OOXML.dll</HintPath>
+    </Reference>
+    <Reference Include="NPOI.OpenXml4Net, Version=2.2.1.0, Culture=neutral, PublicKeyToken=0df73ec7942b34e1, processorArchitecture=MSIL">
+      <SpecificVersion>False</SpecificVersion>
+      <HintPath>..\x64\Debug\NPOI.OpenXml4Net.dll</HintPath>
+    </Reference>
+    <Reference Include="NPOI.OpenXmlFormats, Version=2.2.1.0, Culture=neutral, PublicKeyToken=0df73ec7942b34e1, processorArchitecture=MSIL">
+      <SpecificVersion>False</SpecificVersion>
+      <HintPath>..\x64\Debug\NPOI.OpenXmlFormats.dll</HintPath>
+    </Reference>
+    <Reference Include="ObjectListView, Version=2.9.1.1072, Culture=neutral, PublicKeyToken=b1c5bf581481bcd4, processorArchitecture=MSIL">
+      <HintPath>..\packages\ObjectListView.Official.2.9.1\lib\net20\ObjectListView.dll</HintPath>
+    </Reference>
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="System" />
+    <Reference Include="System.Buffers, Version=4.0.2.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Buffers.4.4.0\lib\netstandard2.0\System.Buffers.dll</HintPath>
+    </Reference>
+    <Reference Include="System.configuration" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Deployment" />
+    <Reference Include="System.Design" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.EnterpriseServices" />
+    <Reference Include="System.Management" />
+    <Reference Include="System.Memory, Version=4.0.1.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Memory.4.5.0\lib\netstandard2.0\System.Memory.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Numerics" />
+    <Reference Include="System.Numerics.Vectors, Version=4.1.3.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Numerics.Vectors.4.4.0\lib\net46\System.Numerics.Vectors.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Runtime.CompilerServices.Unsafe, Version=4.0.4.1, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Runtime.CompilerServices.Unsafe.4.5.3\lib\net461\System.Runtime.CompilerServices.Unsafe.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Security" />
+    <Reference Include="System.Text.Json, Version=4.0.1.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL" />
+    <Reference Include="System.Threading.Tasks.Extensions, Version=4.2.0.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Threading.Tasks.Extensions.4.5.4\lib\net461\System.Threading.Tasks.Extensions.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Web.Services" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xml" />
+    <Reference Include="ViewROI, Version=1.0.8080.16795, Culture=neutral, processorArchitecture=AMD64">
+      <SpecificVersion>False</SpecificVersion>
+      <HintPath>bin\x64\Debug\ViewROI.dll</HintPath>
+    </Reference>
+    <Reference Include="WindowsBase" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="01—FormAutoRun\Form_NGImagShow.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="01—FormAutoRun\Form_NGImagShow.Designer.cs">
+      <DependentUpon>Form_NGImagShow.cs</DependentUpon>
+    </Compile>
+    <Compile Include="01—FormAutoRun\ImageAutoShow\Form_Auto_BStationImageShow.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="01—FormAutoRun\ImageAutoShow\Form_Auto_BStationImageShow.Designer.cs">
+      <DependentUpon>Form_Auto_BStationImageShow.cs</DependentUpon>
+    </Compile>
+    <Compile Include="01—FormAutoRun\ImageAutoShow\Form_Auto_TrayImageShow.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="01—FormAutoRun\ImageAutoShow\Form_Auto_TrayImageShow.Designer.cs">
+      <DependentUpon>Form_Auto_TrayImageShow.cs</DependentUpon>
+    </Compile>
+    <Compile Include="01—FormAutoRun\ImageAutoShow\Form_Auto_StationImageShow.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="01—FormAutoRun\ImageAutoShow\Form_Auto_StationImageShow.Designer.cs">
+      <DependentUpon>Form_Auto_StationImageShow.cs</DependentUpon>
+    </Compile>
+    <Compile Include="01—FormAutoRun\Form_Auto_BarryTray.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="01—FormAutoRun\Form_Auto_BarryTray.Designer.cs">
+      <DependentUpon>Form_Auto_BarryTray.cs</DependentUpon>
+    </Compile>
+    <Compile Include="02—FormMain\AlarmMessage\AlarmManager.cs" />
+    <Compile Include="02—FormMain\Form_AxisControlDefine.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="02—FormMain\Form_AxisControlDefine.designer.cs">
+      <DependentUpon>Form_AxisControlDefine.cs</DependentUpon>
+    </Compile>
+    <Compile Include="02—FormMain\Form_AxisControl.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="02—FormMain\Form_AxisControl.designer.cs">
+      <DependentUpon>Form_AxisControl.cs</DependentUpon>
+    </Compile>
+    <Compile Include="02—FormMain\Form_Cyl\Form_DoublyCylOpe.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="02—FormMain\Form_Cyl\Form_DoublyCylOpe.designer.cs">
+      <DependentUpon>Form_DoublyCylOpe.cs</DependentUpon>
+    </Compile>
+    <Compile Include="02—FormMain\Form_Cyl\OutPutCylOpe.cs" />
+    <Compile Include="02—FormMain\Form_Cyl\Form_CylOpe.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="02—FormMain\Form_Cyl\Form_CylOpe.designer.cs">
+      <DependentUpon>Form_CylOpe.cs</DependentUpon>
+    </Compile>
+    <Compile Include="02—FormMain\Logger\HourlyFileLogger.cs" />
+    <Compile Include="02—FormMain\Logger\ILogger.cs" />
+    <Compile Include="02—FormMain\Logger\Logger.cs" />
+    <Compile Include="02—FormMain\Logger\Logger2.cs" />
+    <Compile Include="03—FormStation\Control_Cyl.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\Control_Cyl.Designer.cs">
+      <DependentUpon>Control_Cyl.cs</DependentUpon>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_A3GluePos.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_A3GluePos.Designer.cs">
+      <DependentUpon>Form_A3GluePos.cs</DependentUpon>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormTrayPar\TrayFeedPos.cs" />
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_A1FeedPos.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_A1FeedPos.Designer.cs">
+      <DependentUpon>Form_A1FeedPos.cs</DependentUpon>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_A4BallPos.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_A4BallPos.Designer.cs">
+      <DependentUpon>Form_A4BallPos.cs</DependentUpon>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_A5LensPos.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_A5LensPos.Designer.cs">
+      <DependentUpon>Form_A5LensPos.cs</DependentUpon>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_A6GreasePos.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_A6GreasePos.Designer.cs">
+      <DependentUpon>Form_A6GreasePos.cs</DependentUpon>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_AToBMovePos.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_AToBMovePos.Designer.cs">
+      <DependentUpon>Form_AToBMovePos.cs</DependentUpon>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_B1FeedPos.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_B1FeedPos.Designer.cs">
+      <DependentUpon>Form_B1FeedPos.cs</DependentUpon>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_B2FilpPos.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_B2FilpPos.Designer.cs">
+      <DependentUpon>Form_B2FilpPos.cs</DependentUpon>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_B4BallPos.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_B4BallPos.Designer.cs">
+      <DependentUpon>Form_B4BallPos.cs</DependentUpon>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_B5AssemblyPos.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_B5AssemblyPos.Designer.cs">
+      <DependentUpon>Form_B5AssemblyPos.cs</DependentUpon>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_B6GreasePos.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_B6GreasePos.Designer.cs">
+      <DependentUpon>Form_B6GreasePos.cs</DependentUpon>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_B8FilpPos.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_B8FilpPos.Designer.cs">
+      <DependentUpon>Form_B8FilpPos.cs</DependentUpon>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_ABCommonPara.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\Form_ABCommonPara.Designer.cs">
+      <DependentUpon>Form_ABCommonPara.cs</DependentUpon>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\DBTablePara\ClasseProTable.cs" />
+    <Compile Include="03—FormStation\DBTablePara\DBForm\Form_生产信息.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\DBTablePara\DBForm\Form_生产信息.Designer.cs">
+      <DependentUpon>Form_生产信息.cs</DependentUpon>
+    </Compile>
+    <Compile Include="03—FormStation\DBTablePara\PhotoDateOffsetRecond.cs" />
+    <Compile Include="04—FormCam\VisionPara\LocalAlgo\DealPosAlgo.cs" />
+    <Compile Include="04—FormCam\VisionPara\LocalAlgo\Form_PosCam.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="04—FormCam\VisionPara\LocalAlgo\Form_PosCam.designer.cs">
+      <DependentUpon>Form_PosCam.cs</DependentUpon>
+    </Compile>
+    <Compile Include="04—FormCam\VisionPara\LocalAlgo\Form_GlauCam.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="04—FormCam\VisionPara\LocalAlgo\Form_GlauCam.designer.cs">
+      <DependentUpon>Form_GlauCam.cs</DependentUpon>
+    </Compile>
+    <Compile Include="04—FormCam\VisionPara\LocalAlgo\Form_BallCam.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="04—FormCam\VisionPara\LocalAlgo\Form_BallCam.designer.cs">
+      <DependentUpon>Form_BallCam.cs</DependentUpon>
+    </Compile>
+    <Compile Include="04—FormCam\VisionPara\LocalAlgo\Form_DispenseCheckCam.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="04—FormCam\VisionPara\LocalAlgo\Form_DispenseCheckCam.designer.cs">
+      <DependentUpon>Form_DispenseCheckCam.cs</DependentUpon>
+    </Compile>
+    <Compile Include="04—FormCam\VisionPara\LocalAlgo\VisionPara_DealPosAlgo.cs" />
+    <Compile Include="05—FormCalibration\DispenseTeach\DisPenseTeachPara.cs" />
+    <Compile Include="05—FormCalibration\DispenseTeach\Form_DispensTeach.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="05—FormCalibration\DispenseTeach\Form_DispensTeach.Designer.cs">
+      <DependentUpon>Form_DispensTeach.cs</DependentUpon>
+    </Compile>
+    <Compile Include="05—FormCalibration\GuideTeachFun2\Form_UpDownRelation - Load.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="05—FormCalibration\GuideTeachFun2\Form_UpDownRelation - Load.designer.cs">
+      <DependentUpon>Form_UpDownRelation - Load.cs</DependentUpon>
+    </Compile>
+    <Compile Include="05—FormCalibration\GuideTeachFun2\UpDownRelationPara.cs" />
+    <Compile Include="05—FormCalibration\GuideTeachFun1\Form_PickPutTeach\PickPutTeachConfig.cs" />
+    <Compile Include="05—FormCalibration\MeasureHigh\Form_TestMeasureHigh.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="05—FormCalibration\MeasureHigh\Form_TestMeasureHigh.Designer.cs">
+      <DependentUpon>Form_TestMeasureHigh.cs</DependentUpon>
+    </Compile>
+    <Compile Include="05—FormCalibration\MeasureHigh\MachineHighMeasPara.cs" />
+    <Compile Include="05—FormCalibration\OneKeyMove\Form_SemiAutomatic.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="05—FormCalibration\OneKeyMove\Form_SemiAutomatic.Designer.cs">
+      <DependentUpon>Form_SemiAutomatic.cs</DependentUpon>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormSiloPara\Form_SiloParAll.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormSiloPara\Form_SiloParAll.Designer.cs">
+      <DependentUpon>Form_SiloParAll.cs</DependentUpon>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormSiloPara\SIloParaNeedConfig.cs" />
+    <Compile Include="03—FormStation\MovePara\FormTrayPar\TrayParaNeedConfig.cs" />
+    <Compile Include="05—FormCalibration\OneKeyMove\OneKeyMove.1MatFeed.cs" />
+    <Compile Include="05—FormCalibration\OneKeyMove\OneKeyMove.Step.cs" />
+    <Compile Include="03—FormStation\ProductData\ProductData.cs" />
+    <Compile Include="04—FormCam\AutoTestCamPhoto\Form_AutoCheckPhoto.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="04—FormCam\AutoTestCamPhoto\Form_AutoCheckPhoto.Designer.cs">
+      <DependentUpon>Form_AutoCheckPhoto.cs</DependentUpon>
+    </Compile>
+    <Compile Include="04—FormCam\AutoTestCamPhoto\PhotoMoveProcess\PhotoCheckProcess.cs" />
+    <Compile Include="04—FormCam\AutoTestCamPhoto\PhotoMoveProcess\PhotoCheckProcessStep.cs" />
+    <Compile Include="04—FormCam\Form_HkScanner\Form_CamHkScanner.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="04—FormCam\Form_HkScanner\Form_CamHkScanner.designer.cs">
+      <DependentUpon>Form_CamHkScanner.cs</DependentUpon>
+    </Compile>
+    <Compile Include="05—FormCalibration\GuideTeachFun1\Form_PickPutTeach\Form_PickPutTeachPara.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="05—FormCalibration\GuideTeachFun1\Form_PickPutTeach\Form_PickPutTeachPara.Designer.cs">
+      <DependentUpon>Form_PickPutTeachPara.cs</DependentUpon>
+    </Compile>
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\RotateStationAutoProcess\AStationLogic\MainProcess_RotaryStation_LogicA3.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\RotateStationAutoProcess\AStationLogic\MainProcess_RotaryStation_LogicA4.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\RotateStationAutoProcess\AStationLogic\MainProcess_RotaryStation_LogicA5.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\RotateStationAutoProcess\AStationLogic\MainProcess_RotaryStation_LogicA6.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\RotateStationAutoProcess\BStationLogic\MainProcess_RotaryStation_LogicB8.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\RotateStationAutoProcess\BStationLogic\MainProcess_RotaryStation_LogicB7.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\RotateStationAutoProcess\BStationLogic\MainProcess_RotaryStation_LogicB6.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\RotateStationAutoProcess\BStationLogic\MainProcess_RotaryStation_LogicB5.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\RotateStationAutoProcess\BStationLogic\MainProcess_RotaryStation_LogicB4.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\RotateStationAutoProcess\BStationLogic\MainProcess_RotaryStation_LogicB2.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\RotateStationAutoProcess\BStationLogic\MainProcess_RotaryStation_LogicB1.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\RotateStationAutoProcess\AStationLogic\MainProcess_RotaryStation_LogicA1.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\RotateStationAutoProcess\MainProcess_RotaryStation_LogicAtoB.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\RotateStationAutoProcess\MainProcess_RotaryStation_Logic.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\RotateStationAutoProcess\MainProcess_RotaryStation_RotateSafe.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\RotateStationAutoProcess\NeedleClean\NeedleClean_Define.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\RotateStationAutoProcess\NeedleClean\MainProcess_NeedleClean.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\RotateStationAutoProcess\NeedleClean\NeedleClean_Test.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\RotateStationAutoProcess\NeedleAlign\NeedleAlign_Define.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\RotateStationAutoProcess\NeedleAlign\MainProcess_NeedleAlign.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\RotateStationAutoProcess\NeedleAlign\NeedleAlign_Test.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\RotateStationAutoProcess\Dispense\Dispense_Define.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\RotateStationAutoProcess\Dispense\MainProcess_Dispense.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\SiloFeedAutoProcess\MainProcess.AutoRun.4.UnloadMat.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\SiloFeedAutoProcess\MainProcess.AutoRun.5.TempTray.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\SiloFeedAutoProcess\MainProcess.AutoRun.3.LoadMat.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\SiloFeedAutoProcess\MainProcess.AutoRun.1.TrayFeed.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\SiloFeedAutoProcess\MainProcess.AutoRun.2.SiloWork.cs" />
+    <Compile Include="09—MainData\MainData_Object.HighMeasure.cs" />
+    <Compile Include="09—MainData\MainData_Object.Scanner.cs" />
+    <Compile Include="12—HardWare\HKScanner\HKScanner.cs" />
+    <Compile Include="12—HardWare\MotionCard\ProC\YKCard.cs" />
+    <Compile Include="12—HardWare\MotionCard\ProC\YKCat2.cs" />
+    <Compile Include="12—HardWare\MotionCard\ProC\YKGripper.cs" />
+    <Compile Include="12—HardWare\MotionCard\ProC\YKGripperBase.cs" />
+    <Compile Include="12—HardWare\MotionCard\ProC\YKGripperRot.cs" />
+    <Compile Include="12—HardWare\NewFolder1\KeyenceIL030.cs" />
+    <Compile Include="HistoryVision.cs" />
+    <Compile Include="Read.cs" />
+    <Compile Include="Tool\GlobalTimerMonitor.cs" />
+    <Compile Include="Tool\ImageRotate.cs" />
+    <Compile Include="Tool\NGImagePathManager.cs" />
+    <Compile Include="Tool\RandomStr.cs" />
+    <Compile Include="Tool\RotateCenter.cs" />
+    <Compile Include="Tool\ValveController.cs" />
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\ABStationPara.cs" />
+    <!-- 2026-12-19 新增：测高点参数表格绑定（10 点列表，Form_A3GluePos 使用） -->
+    <Compile Include="03—FormStation\MovePara\FormABStationPara\MeasurePointGridBinder.cs" />
+    <Compile Include="03—FormStation\MovePara\FormSiloPara\TraySiloPara.cs" />
+    <Compile Include="03—FormStation\MovePara\FormPickPutPar\PickPutPara.cs" />
+    <Compile Include="03—FormStation\MovePara\FormPickPutPar\Form_PickPutPara.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormPickPutPar\Form_PickPutPara.Designer.cs">
+      <DependentUpon>Form_PickPutPara.cs</DependentUpon>
+    </Compile>
+    <Compile Include="02—FormMain\Form_IO\IOControPara.cs" />
+    <Compile Include="03—FormStation\DBTablePara\AlarmReondTable.cs" />
+    <Compile Include="03—FormStation\DBTablePara\DBForm\Form_PhotoDate.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\DBTablePara\DBForm\Form_PhotoDate.designer.cs">
+      <DependentUpon>Form_PhotoDate.cs</DependentUpon>
+    </Compile>
+    <Compile Include="03—FormStation\DBTablePara\DBForm\Form_ModifyRecord.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\DBTablePara\DBForm\Form_ModifyRecord.Designer.cs">
+      <DependentUpon>Form_ModifyRecord.cs</DependentUpon>
+    </Compile>
+    <Compile Include="03—FormStation\DBTablePara\DBForm\Form_OperateRecond.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\DBTablePara\DBForm\Form_OperateRecond.Designer.cs">
+      <DependentUpon>Form_OperateRecond.cs</DependentUpon>
+    </Compile>
+    <Compile Include="03—FormStation\DBTablePara\OperateRecondTable.cs" />
+    <Compile Include="03—FormStation\DBTablePara\ParModifyTable.cs" />
+    <Compile Include="03—FormStation\MovePara\FormSiloPara\Form_2SiloPara.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormSiloPara\Form_2SiloPara.Designer.cs">
+      <DependentUpon>Form_2SiloPara.cs</DependentUpon>
+    </Compile>
+    <Compile Include="05—FormCalibration\NPointCalb\Form_NPoint.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="05—FormCalibration\NPointCalb\Form_NPoint.designer.cs">
+      <DependentUpon>Form_NPoint.cs</DependentUpon>
+    </Compile>
+    <Compile Include="05—FormCalibration\RotateCenter\Form_RotateCenter.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="05—FormCalibration\RotateCenter\Form_RotateCenter.designer.cs">
+      <DependentUpon>Form_RotateCenter.cs</DependentUpon>
+    </Compile>
+    <Compile Include="04—FormCam\VisionPara\VisionAbstract.cs" />
+    <Compile Include="04—FormCam\VisionPara\VisionParaInterface.cs" />
+    <Compile Include="05—FormCalibration\Form_CamScale.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="05—FormCalibration\Form_CamScale.Designer.cs">
+      <DependentUpon>Form_CamScale.cs</DependentUpon>
+    </Compile>
+    <Compile Include="05—FormCalibration\GuideTeachFun1\Form_UpDownRelation.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="05—FormCalibration\GuideTeachFun1\Form_UpDownRelation.Designer.cs">
+      <DependentUpon>Form_UpDownRelation.cs</DependentUpon>
+    </Compile>
+    <Compile Include="05—FormCalibration\GuideTeachFun1\PickPutTeachRelation.cs" />
+    <Compile Include="06—FormLogin\InputPassworld.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="06—FormLogin\UserLoginForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="06—FormLogin\UserLoginForm.Designer.cs">
+      <DependentUpon>UserLoginForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="08—MainLogicMotion\MainProcess.cs" />
+    <Compile Include="08—MainLogicMotion\MainProcess_Alarm.cs" />
+    <Compile Include="08—MainLogicMotion\MainProcess_Tool.cs" />
+    <Compile Include="08—MainLogicMotion\HomeProcess\MainProcess_Home.cs" />
+    <Compile Include="08—MainLogicMotion\HomeProcess\MainProcess_Step_Home.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\MainProcess.AutoRun.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\MainProcess.Object.cs" />
+    <Compile Include="08—MainLogicMotion\AutoRunProcess\MainProcess.Step.AutoRun.cs" />
+    <Compile Include="09—MainData\MainData.Object.Cam.cs" />
+    <Compile Include="09—MainData\MainDataObject\MainData.Object.Action.cs" />
+    <Compile Include="09—MainData\MainDataObject\MainData.Object.Axsis.cs" />
+    <Compile Include="09—MainData\MainDataObject\MainData.Object.IO.cs" />
+    <Compile Include="09—MainData\MainDataObject\MainData.Object.DB.cs" />
+    <Compile Include="11—Parameter\MachinePara.Paths.cs" />
+    <Compile Include="11—Parameter\NeedlePara.cs" />
+    <Compile Include="11—Parameter\DispenseParaStore.cs" />
+    <Compile Include="12—HardWare\TemperatureControl\C_DeltaTemControl.cs" />
+    <Compile Include="12—HardWare\TemperatureControl\C_YDTemControl.cs" />
+    <Compile Include="Tool\Computer.cs" />
+    <Compile Include="06—FormLogin\Form_PassWord.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="06—FormLogin\Form_PassWord.Designer.cs">
+      <DependentUpon>Form_PassWord.cs</DependentUpon>
+    </Compile>
+    <Compile Include="01—FormAutoRun\Form_Auto_Signal.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="01—FormAutoRun\Form_Auto_Signal.Designer.cs">
+      <DependentUpon>Form_Auto_Signal.cs</DependentUpon>
+    </Compile>
+    <Compile Include="FormAssist\Form_about.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="FormAssist\Form_about.designer.cs">
+      <DependentUpon>Form_about.cs</DependentUpon>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormTrayPar\Form_0Tray盘参数.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\MovePara\FormTrayPar\Form_0Tray盘参数.Designer.cs">
+      <DependentUpon>Form_0Tray盘参数.cs</DependentUpon>
+    </Compile>
+    <Compile Include="03—FormStation\DBTablePara\DBForm\Form_AlarmQuery.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\DBTablePara\DBForm\Form_AlarmQuery.Designer.cs">
+      <DependentUpon>Form_AlarmQuery.cs</DependentUpon>
+    </Compile>
+    <Compile Include="02—FormMain\Form_Main.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="02—FormMain\Form_Main.Designer.cs">
+      <DependentUpon>Form_Main.cs</DependentUpon>
+    </Compile>
+    <Compile Include="03—FormStation\SystemPara\Form_SystemPara.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\SystemPara\Form_SystemPara.Designer.cs">
+      <DependentUpon>Form_SystemPara.cs</DependentUpon>
+    </Compile>
+    <Compile Include="03—FormStation\CommPara\Form_CommSetting.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\CommPara\Form_CommSetting.Designer.cs">
+      <DependentUpon>Form_CommSetting.cs</DependentUpon>
+    </Compile>
+    <Compile Include="03—FormStation\NeedlePara\Form_NeedleCleanPara.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\NeedlePara\Form_NeedleCleanPara.Designer.cs">
+      <DependentUpon>Form_NeedleCleanPara.cs</DependentUpon>
+    </Compile>
+    <Compile Include="03—FormStation\NeedlePara\Form_NeedleAlignPara.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\NeedlePara\Form_NeedleAlignPara.Designer.cs">
+      <DependentUpon>Form_NeedleAlignPara.cs</DependentUpon>
+    </Compile>
+    <!-- 2026-12-24 修改：NeedleCleanPage 类已并入 Form_NeedleCleanPara.cs，不再单独编译：<Compile Include="03—FormStation\NeedlePara\NeedleCleanPage.cs" /> -->
+    <!-- 2026-12-24 修改：NeedleAlignPage 类已并入 Form_NeedleAlignPara.cs，不再单独编译：<Compile Include="03—FormStation\NeedlePara\NeedleAlignPage.cs" /> -->
+    <Compile Include="03—FormStation\DispensePara\Form_DispensePara.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\DispensePara\Form_DispensePara.Designer.cs">
+      <DependentUpon>Form_DispensePara.cs</DependentUpon>
+    </Compile>
+    <Compile Include="03—FormStation\DispensePara\DispensePage.cs" />
+    <Compile Include="03—FormStation\DispensePara\DispenseTestPage.cs" />
+    <Compile Include="03—FormStation\NeedlePara\NeedleUiKit.cs" />
+    <Compile Include="03—FormStation\Form_AttachCheck.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="03—FormStation\Form_AttachCheck.Designer.cs">
+      <DependentUpon>Form_AttachCheck.cs</DependentUpon>
+    </Compile>
+    <Compile Include="FormTest\Form_Test_HKCam.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="FormTest\Form_Test_HKCam.Designer.cs">
+      <DependentUpon>Form_Test_HKCam.cs</DependentUpon>
+    </Compile>
+    <Compile Include="FormTest\Form_Test_MDCam.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="FormTest\Form_Test_MDCam.Designer.cs">
+      <DependentUpon>Form_Test_MDCam.cs</DependentUpon>
+    </Compile>
+    <Compile Include="FormTest\Form_Test_OPTLight.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="FormTest\Form_Test_OPTLight.Designer.cs">
+      <DependentUpon>Form_Test_OPTLight.cs</DependentUpon>
+    </Compile>
+    <Compile Include="02—FormMain\Form_IO\Form_IOControl.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="02—FormMain\Form_IO\Form_IOControl.Designer.cs">
+      <DependentUpon>Form_IOControl.cs</DependentUpon>
+    </Compile>
+    <Compile Include="02—FormMain\Control_AxisPara.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="02—FormMain\Control_AxisPara.Designer.cs">
+      <DependentUpon>Control_AxisPara.cs</DependentUpon>
+    </Compile>
+    <Compile Include="02—FormMain\Form_Grip\Form_GripControl.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="02—FormMain\Form_Grip\Form_GripControl.Designer.cs">
+      <DependentUpon>Form_GripControl.cs</DependentUpon>
+    </Compile>
+    <Compile Include="02—FormMain\Form_Grip\Form_GripPara.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="02—FormMain\Form_Grip\Form_GripPara.Designer.cs">
+      <DependentUpon>Form_GripPara.cs</DependentUpon>
+    </Compile>
+    <Compile Include="01—FormAutoRun\Form_Auto_MainDisplay.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="01—FormAutoRun\Form_Auto_MainDisplay.Designer.cs">
+      <DependentUpon>Form_Auto_MainDisplay.cs</DependentUpon>
+    </Compile>
+    <Compile Include="07—GlobalVariable\Global_Motion.cs" />
+    <Compile Include="07—GlobalVariable\Signal_Warning.cs" />
+    <Compile Include="12—HardWare\Camera\CK\CameraCK.cs" />
+    <Compile Include="12—HardWare\Camera\CK\CKSDK.cs" />
+    <Compile Include="12—HardWare\Camera\MD\MVSDK.cs" />
+    <Compile Include="12—HardWare\CognexScanner\CognexScanner.cs" />
+    <Compile Include="12—HardWare\CognexScanner\GuiLogger.cs" />
+    <Compile Include="12—HardWare\KeyenceLaserMark\KeyenceLaserMark.cs" />
+    <Compile Include="12—HardWare\KeyenceScanner\KeyenceScanner.cs" />
+    <Compile Include="12—HardWare\MotionCard\DMC\IOC0640.cs" />
+    <Compile Include="12—HardWare\MotionCard\DMC\MyDmcE3000.cs" />
+    <Compile Include="12—HardWare\MotionCard\DMC\MyIOC0640.cs" />
+    <Compile Include="09—MainData\MainDataObject\MainData.Object.cs" />
+    <Compile Include="10—MainAlgo\MainAlgo.cs" />
+    <Compile Include="03—FormStation\SystemPara\Para_System.cs" />
+    <Compile Include="07—GlobalVariable\Signal_Memory.cs" />
+    <Compile Include="03—FormStation\SystemPara\Para_DelayTime.cs" />
+    <Compile Include="11—Parameter\MachinePara.Methods.cs" />
+    <Compile Include="Properties\Resources.Designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Resources.resx</DependentUpon>
+    </Compile>
+    <Compile Include="07—GlobalVariable\Signal_Alarm.cs" />
+    <Compile Include="Tool\AccessData\AccessData.cs" />
+    <Compile Include="Tool\AccessData\AccessHelper.cs" />
+    <Compile Include="Tool\AccessData\NPOIHelper.cs" />
+    <Compile Include="Tool\AccessData\Rini.cs" />
+    <Compile Include="Tool\C_MessageBoxTimeout.cs" />
+    <Compile Include="Tool\JsonHelper.cs" />
+    <Compile Include="Tool\SqlServerDB\SqlServerData.cs" />
+    <Compile Include="VisionTool\CamCaltab.cs" />
+    <Compile Include="VisionTool\C_AreaCheck.cs" />
+    <Compile Include="VisionTool\C_Code2DBackgroundCheck.cs" />
+    <Compile Include="VisionTool\C_Code2DPosCheck.cs" />
+    <Compile Include="VisionTool\C_DeCode.cs" />
+    <Compile Include="VisionTool\C_DefectDetect.cs" />
+    <Compile Include="VisionTool\C_DisCheck.cs" />
+    <Compile Include="VisionTool\C_FourPoint.cs" />
+    <Compile Include="VisionTool\C_HomeMat.cs" />
+    <Compile Include="VisionTool\C_LenCalb.cs" />
+    <Compile Include="VisionTool\C_LineCheck.cs" />
+    <Compile Include="VisionTool\C_MetrologyCircle.cs" />
+    <Compile Include="VisionTool\C_MetrologyRec2.cs" />
+    <Compile Include="05—FormCalibration\NPointCalb\C_NpointPara.cs" />
+    <Compile Include="VisionTool\C_NCCModelInspect.cs" />
+    <Compile Include="VisionTool\C_PointCheck.cs" />
+    <Compile Include="05—FormCalibration\RotateCenter\C_RotateCenter.cs" />
+    <Compile Include="VisionTool\C_SearchMarkPoint.cs" />
+    <Compile Include="VisionTool\C_ShapeModelInspect.cs" />
+    <Compile Include="VisionTool\DealPreProcess.cs" />
+    <Compile Include="VisionTool\iToolPara.cs" />
+    <Compile Include="VisionTool\OutResult.cs" />
+    <Compile Include="VisionTool\SelfDefine\AreaBlob.cs" />
+    <Compile Include="VisionTool\SelfDefine\C_SteadyImagePos.cs" />
+    <Compile Include="VisionTool\SelfDefine\ImagePosCheck.cs" />
+    <Compile Include="VisionTool\SelfDefine\OtherPara.cs" />
+    <Compile Include="VisionTool\SelfDefine\SelfCheckPara.cs" />
+    <Compile Include="VisionTool\struct\C_Circle.cs" />
+    <Compile Include="07—GlobalVariable\Global_Image.cs" />
+    <Compile Include="12—HardWare\Camera\MD\CameraMD.cs" />
+    <Compile Include="12—HardWare\Light\LightMD.cs" />
+    <Compile Include="12—HardWare\Light\OPTControllerAPI.cs" />
+    <Compile Include="07—GlobalVariable\Signal_Logic.cs" />
+    <Compile Include="06—FormLogin\RegisterForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="06—FormLogin\RegisterForm.Designer.cs">
+      <DependentUpon>RegisterForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="02—FormMain\Control_AxisShow.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="02—FormMain\Control_AxisShow.Designer.cs">
+      <DependentUpon>Control_AxisShow.cs</DependentUpon>
+    </Compile>
+    <Compile Include="12—HardWare\Camera\CameraBase.cs" />
+    <Compile Include="12—HardWare\Camera\HK\CameraHK.cs" />
+    <Compile Include="12—HardWare\Light\LightCST.cs" />
+    <Compile Include="12—HardWare\MotionCard\Adlink\ADLinkCard.cs" />
+    <Compile Include="12—HardWare\MotionCard\DMC\MyDmc3000.cs" />
+    <Compile Include="12—HardWare\MotionCard\DMC\LTDMC.cs" />
+    <Compile Include="12—HardWare\MotionCard\MotionCard.cs" />
+    <Compile Include="11—Parameter\CPath.cs" />
+    <Compile Include="11—Parameter\User.cs" />
+    <Compile Include="Tool\IniOperate.cs" />
+    <Compile Include="12—HardWare\MotionCard\Adlink\APS168.cs" />
+    <Compile Include="12—HardWare\MotionCard\Adlink\APS_Define.cs" />
+    <Compile Include="07—GlobalVariable\Constant.cs" />
+    <Compile Include="Tool\CopyRihgt.cs" />
+    <Compile Include="12—HardWare\PLC\DeltaPLC.cs" />
+    <Compile Include="12—HardWare\Pressure\PressureCtrlDemo.cs" />
+    <Compile Include="12—HardWare\Pressure\PressureSensor.cs" />
+    <Compile Include="12—HardWare\SickSensor\CMOSCtrl.cs" />
+    <Compile Include="12—HardWare\SickSensor\SICKCMOSFunc.cs" />
+    <Compile Include="12—HardWare\PLC\KVCtrl.cs" />
+    <Compile Include="12—HardWare\PLC\PLCCtrl.cs" />
+    <Compile Include="09—MainData\MainData.cs" />
+    <Compile Include="Tool\LogOperate.cs" />
+    <Compile Include="Tool\MathFunc.cs" />
+    <Compile Include="VisionTool\struct\C_Line.cs" />
+    <Compile Include="VisionTool\struct\C_Point.cs" />
+    <Compile Include="VisionTool\struct\C_Rectangle.cs" />
+    <Compile Include="VisionTool\struct\C_Rectangle2.cs" />
+    <Compile Include="12—HardWare\Light\Light.cs" />
+    <Compile Include="06—FormLogin\Form_Product.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="06—FormLogin\Form_Product.Designer.cs">
+      <DependentUpon>Form_Product.cs</DependentUpon>
+    </Compile>
+    <Compile Include="06—FormLogin\StartIniForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="06—FormLogin\StartIniForm.Designer.cs">
+      <DependentUpon>StartIniForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="11—Parameter\Para_Motion.cs" />
+    <Compile Include="Program.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Tool\SaveData.cs" />
+    <Compile Include="Tool\TimeDelay.cs" />
+    <Compile Include="Tool\TimeCostStat.cs" />
+    <Compile Include="Tool\StationCost.cs" />
+    <Compile Include="Version.cs" />
+    <EmbeddedResource Include="01—FormAutoRun\Form_NGImagShow.resx">
+      <DependentUpon>Form_NGImagShow.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="01—FormAutoRun\ImageAutoShow\Form_Auto_BStationImageShow.resx">
+      <DependentUpon>Form_Auto_BStationImageShow.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="01—FormAutoRun\ImageAutoShow\Form_Auto_TrayImageShow.resx">
+      <DependentUpon>Form_Auto_TrayImageShow.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="01—FormAutoRun\ImageAutoShow\Form_Auto_StationImageShow.resx">
+      <DependentUpon>Form_Auto_StationImageShow.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="01—FormAutoRun\Form_Auto_BarryTray.resx">
+      <DependentUpon>Form_Auto_BarryTray.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="02—FormMain\Form_AxisControlDefine.resx">
+      <DependentUpon>Form_AxisControlDefine.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="02—FormMain\Form_AxisControl.resx">
+      <DependentUpon>Form_AxisControl.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="02—FormMain\Form_Cyl\Form_DoublyCylOpe.resx">
+      <DependentUpon>Form_DoublyCylOpe.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="02—FormMain\Form_Cyl\Form_CylOpe.resx">
+      <DependentUpon>Form_CylOpe.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="03—FormStation\Control_Cyl.resx">
+      <DependentUpon>Control_Cyl.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="03—FormStation\DispensePara\Form_DispensePara.resx">
+      <DependentUpon>Form_DispensePara.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="03—FormStation\MovePara\FormABStationPara\Form_A1FeedPos.resx">
+      <DependentUpon>Form_A1FeedPos.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="03—FormStation\MovePara\FormABStationPara\Form_A5LensPos.resx">
+      <DependentUpon>Form_A5LensPos.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="03—FormStation\MovePara\FormABStationPara\Form_A6GreasePos.resx">
+      <DependentUpon>Form_A6GreasePos.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="03—FormStation\MovePara\FormABStationPara\Form_ABCommonPara.resx">
+      <DependentUpon>Form_ABCommonPara.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="03—FormStation\MovePara\FormABStationPara\Form_A3GluePos.resx">
+      <DependentUpon>Form_A3GluePos.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="03—FormStation\MovePara\FormABStationPara\Form_A4BallPos.resx">
+      <DependentUpon>Form_A4BallPos.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="03—FormStation\DBTablePara\DBForm\Form_生产信息.resx">
+      <DependentUpon>Form_生产信息.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="03—FormStation\MovePara\FormABStationPara\Form_AToBMovePos.resx">
+      <DependentUpon>Form_AToBMovePos.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="03—FormStation\MovePara\FormABStationPara\Form_B5AssemblyPos.resx">
+      <DependentUpon>Form_B5AssemblyPos.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="03—FormStation\NeedlePara\Form_NeedleCleanPara.resx">
+      <DependentUpon>Form_NeedleCleanPara.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="04—FormCam\VisionPara\LocalAlgo\Form_PosCam.resx">
+      <DependentUpon>Form_PosCam.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="04—FormCam\VisionPara\LocalAlgo\Form_GlauCam.resx">
+      <DependentUpon>Form_GlauCam.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="04—FormCam\VisionPara\LocalAlgo\Form_BallCam.resx">
+      <DependentUpon>Form_BallCam.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="04—FormCam\VisionPara\LocalAlgo\Form_DispenseCheckCam.resx">
+      <DependentUpon>Form_DispenseCheckCam.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="05—FormCalibration\DispenseTeach\Form_DispensTeach.resx">
+      <DependentUpon>Form_DispensTeach.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="05—FormCalibration\GuideTeachFun2\Form_UpDownRelation - Load.resx">
+      <DependentUpon>Form_UpDownRelation - Load.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="05—FormCalibration\MeasureHigh\Form_TestMeasureHigh.resx">
+      <DependentUpon>Form_TestMeasureHigh.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="05—FormCalibration\OneKeyMove\Form_SemiAutomatic.resx">
+      <DependentUpon>Form_SemiAutomatic.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="03—FormStation\MovePara\FormSiloPara\Form_SiloParAll.resx">
+      <DependentUpon>Form_SiloParAll.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="03—FormStation\DBTablePara\DBForm\Form_PhotoDate.resx">
+      <DependentUpon>Form_PhotoDate.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="03—FormStation\DBTablePara\DBForm\Form_ModifyRecord.resx">
+      <DependentUpon>Form_ModifyRecord.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="03—FormStation\DBTablePara\DBForm\Form_OperateRecond.resx">
+      <DependentUpon>Form_OperateRecond.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="03—FormStation\MovePara\FormSiloPara\Form_2SiloPara.resx">
+      <DependentUpon>Form_2SiloPara.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="03—FormStation\MovePara\FormPickPutPar\Form_PickPutPara.resx">
+      <DependentUpon>Form_PickPutPara.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="04—FormCam\AutoTestCamPhoto\Form_AutoCheckPhoto.resx">
+      <DependentUpon>Form_AutoCheckPhoto.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="04—FormCam\Form_HkScanner\Form_CamHkScanner.resx">
+      <DependentUpon>Form_CamHkScanner.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="05—FormCalibration\GuideTeachFun1\Form_PickPutTeach\Form_PickPutTeachPara.resx">
+      <DependentUpon>Form_PickPutTeachPara.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="05—FormCalibration\NPointCalb\Form_NPoint.resx">
+      <DependentUpon>Form_NPoint.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="05—FormCalibration\RotateCenter\Form_RotateCenter.resx">
+      <DependentUpon>Form_RotateCenter.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="05—FormCalibration\Form_CamScale.resx">
+      <DependentUpon>Form_CamScale.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="05—FormCalibration\GuideTeachFun1\Form_UpDownRelation.resx">
+      <DependentUpon>Form_UpDownRelation.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="06—FormLogin\UserLoginForm.resx">
+      <DependentUpon>UserLoginForm.cs</DependentUpon>
+      <SubType>Designer</SubType>
+    </EmbeddedResource>
+    <EmbeddedResource Include="FormAssist\Form_about.resx">
+      <DependentUpon>Form_about.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="06—FormLogin\Form_PassWord.resx">
+      <DependentUpon>Form_PassWord.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="01—FormAutoRun\Form_Auto_Signal.resx">
+      <DependentUpon>Form_Auto_Signal.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="03—FormStation\DBTablePara\DBForm\Form_AlarmQuery.resx">
+      <DependentUpon>Form_AlarmQuery.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="03—FormStation\MovePara\FormTrayPar\Form_0Tray盘参数.resx">
+      <DependentUpon>Form_0Tray盘参数.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="03—FormStation\SystemPara\Form_SystemPara.resx">
+      <DependentUpon>Form_SystemPara.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="03—FormStation\Form_AttachCheck.resx">
+      <DependentUpon>Form_AttachCheck.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="FormTest\Form_Test_HKCam.resx">
+      <DependentUpon>Form_Test_HKCam.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="FormTest\Form_Test_MDCam.resx">
+      <DependentUpon>Form_Test_MDCam.cs</DependentUpon>
+      <SubType>Designer</SubType>
+    </EmbeddedResource>
+    <EmbeddedResource Include="FormTest\Form_Test_OPTLight.resx">
+      <DependentUpon>Form_Test_OPTLight.cs</DependentUpon>
+      <SubType>Designer</SubType>
+    </EmbeddedResource>
+    <EmbeddedResource Include="06—FormLogin\RegisterForm.resx">
+      <DependentUpon>RegisterForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="02—FormMain\Form_Main.resx">
+      <DependentUpon>Form_Main.cs</DependentUpon>
+      <SubType>Designer</SubType>
+    </EmbeddedResource>
+    <EmbeddedResource Include="02—FormMain\Control_AxisShow.resx">
+      <DependentUpon>Control_AxisShow.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="02—FormMain\Form_IO\Form_IOControl.resx">
+      <DependentUpon>Form_IOControl.cs</DependentUpon>
+      <SubType>Designer</SubType>
+    </EmbeddedResource>
+    <EmbeddedResource Include="02—FormMain\Control_AxisPara.resx">
+      <DependentUpon>Control_AxisPara.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="02—FormMain\Form_Grip\Form_GripControl.resx">
+      <DependentUpon>Form_GripControl.cs</DependentUpon>
+      <SubType>Designer</SubType>
+    </EmbeddedResource>
+    <EmbeddedResource Include="02—FormMain\Form_Grip\Form_GripPara.resx">
+      <DependentUpon>Form_GripPara.cs</DependentUpon>
+      <SubType>Designer</SubType>
+    </EmbeddedResource>
+    <EmbeddedResource Include="01—FormAutoRun\Form_Auto_MainDisplay.resx">
+      <DependentUpon>Form_Auto_MainDisplay.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Properties\Resources.resx">
+      <Generator>ResXFileCodeGenerator</Generator>
+      <SubType>Designer</SubType>
+      <LastGenOutput>Resources.Designer.cs</LastGenOutput>
+    </EmbeddedResource>
+    <EmbeddedResource Include="06—FormLogin\Form_Product.resx">
+      <DependentUpon>Form_Product.cs</DependentUpon>
+      <SubType>Designer</SubType>
+    </EmbeddedResource>
+    <EmbeddedResource Include="06—FormLogin\StartIniForm.resx">
+      <DependentUpon>StartIniForm.cs</DependentUpon>
+      <SubType>Designer</SubType>
+    </EmbeddedResource>
+    <None Include="app.config" />
+    <None Include="packages.config" />
+    <None Include="Resources\app.config" />
+    <None Include="Properties\Settings.settings">
+      <Generator>SettingsSingleFileGenerator</Generator>
+      <LastGenOutput>Settings.Designer.cs</LastGenOutput>
+    </None>
+    <Compile Include="Properties\Settings.Designer.cs">
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Settings.settings</DependentUpon>
+      <DesignTimeSharedInput>True</DesignTimeSharedInput>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <BootstrapperPackage Include=".NETFramework,Version=v4.0">
+      <Visible>False</Visible>
+      <ProductName>Microsoft .NET Framework 4 %28x86 和 x64%29</ProductName>
+      <Install>true</Install>
+    </BootstrapperPackage>
+    <BootstrapperPackage Include="Microsoft.Net.Client.3.5">
+      <Visible>False</Visible>
+      <ProductName>.NET Framework 3.5 SP1 Client Profile</ProductName>
+      <Install>false</Install>
+    </BootstrapperPackage>
+    <BootstrapperPackage Include="Microsoft.Net.Framework.3.5.SP1">
+      <Visible>False</Visible>
+      <ProductName>.NET Framework 3.5 SP1</ProductName>
+      <Install>false</Install>
+    </BootstrapperPackage>
+    <BootstrapperPackage Include="Microsoft.Windows.Installer.4.5">
+      <Visible>False</Visible>
+      <ProductName>Windows Installer 4.5</ProductName>
+      <Install>true</Install>
+    </BootstrapperPackage>
+  </ItemGroup>
+  <ItemGroup>
+    <WCFMetadata Include="Service References\" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Resources\图片1.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Resources\图片1 - 副本.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Resources\图片1 %285%29.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Resources\奥森维尔140-140.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\HWindow_Tool\HWindow_Tool.csproj">
+      <Project>{9baa53fd-89b5-43e2-ac59-a27b006debb6}</Project>
+      <Name>HWindow_Tool</Name>
+    </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Resources\Icon1.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Icon1.ico" />
+  </ItemGroup>
+  <ItemGroup />
+  <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" />
+  <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
+       Other similar extension points exist, see Microsoft.Common.targets.
+  <Target Name="BeforeBuild">
+  </Target>
+  <Target Name="AfterBuild">
+  </Target>
+  -->
+</Project>

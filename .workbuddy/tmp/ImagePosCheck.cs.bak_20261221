@@ -1,0 +1,368 @@
+﻿using AttachMachine.VisionTool;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using Tool;
+using VisionTool;
+
+namespace AttachMachine
+{
+    public class ImagePosCheck
+    {
+
+        public string m_Name = "";
+
+
+        public bool UseImageDataCheck = false; //启用图像数据检查
+        public double BaseImageX = 0;   //基准图像X
+        public double BaseImageY = 0;   //基准图像Y
+        public double AllowMaxDis = 1;   //容许最大的机械偏差
+
+
+        public C_NpointPara Point;        //N点标定
+        public double ImageScale = 0.01;  //像素比例
+
+
+        public double OutDX = 0;         //物理偏差DX
+        public double OutDY = 0;         //物理偏差DY
+
+
+        public ImagePosCheck(string name)
+        {
+            m_Name = name;
+        }
+
+        public bool ImageResCheck(double CurIamgeX, double CurImageY, C_NpointPara Point)
+        {
+            try
+            {
+                if (!UseImageDataCheck) return true;
+
+                double CurWX = 0, CurWY = 0;
+                double BaseWX = 0, BaseWY = 0;
+
+                C_HomeMat.CoodTransForm(CurIamgeX, CurImageY, Point.ReusltData.ToArray(), 6, out CurWX, out CurWY);
+                C_HomeMat.CoodTransForm(BaseImageX, BaseImageY, Point.ReusltData.ToArray(), 6, out BaseWX, out BaseWY);
+
+                OutDX = CurWX - BaseWX;
+                OutDY = CurWY - BaseWY;
+                if (Math.Abs(OutDX) > AllowMaxDis || Math.Abs(OutDY) > AllowMaxDis)
+                {
+                    return false;
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                return false;
+            }
+        }
+
+        public bool ImageResCheck(double CurIamgeX, double CurImageY, double  ImageScale)
+        {
+            try
+            {
+                if (!UseImageDataCheck) return true;
+
+                double CurWX = 0, CurWY = 0;
+                double BaseWX = 0, BaseWY = 0;
+
+                C_HomeMat.CoodTransForm(CurIamgeX, CurImageY, Point.ReusltData.ToArray(), 6, out CurWX, out CurWY);
+                C_HomeMat.CoodTransForm(BaseImageX, BaseImageY, Point.ReusltData.ToArray(), 6, out BaseWX, out BaseWY);
+
+                OutDX = (CurIamgeX - BaseImageX) * ImageScale;
+                OutDY = (CurImageY - BaseImageY) * ImageScale;
+
+                if (Math.Abs(OutDX) > AllowMaxDis || Math.Abs(OutDY) > AllowMaxDis)
+                {
+                    return false;
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                return false;
+            }
+
+
+        }
+
+        public bool ResultIsOK(bool Result, ResutAlgo Rusult, int index)
+        {
+
+            try
+            {
+                ////计算DX,DY
+                Rusult.ResultDX[index] = OutDX;
+                Rusult.ResultDY[index] = OutDY;
+                if (!Result)
+                {
+                    Rusult.AlgoOK = false;
+                    Rusult.AlgoDone = true;
+                    Rusult.ResultString[index] += "精度NG";
+                    return false;
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                return false;
+            }
+        }
+
+
+
+
+        public bool ReadPara(string strFolderPath)
+        {
+            string strParaPath = strFolderPath + "\\" + m_Name + ".ini";
+            string m_Section = "ImageDataCheck";
+            try
+            {
+                UseImageDataCheck = IniOperate.Read_bool(m_Section, "UseImageDataCheck", strParaPath);
+                
+                BaseImageX = IniOperate.Read_double(m_Section, "BaseImageX", strParaPath);
+                BaseImageY = IniOperate.Read_double(m_Section, "BaseImageY", strParaPath);
+                AllowMaxDis = IniOperate.Read_double(m_Section, "AllowMaxDis", strParaPath);
+
+                return true;   //不使用
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public bool WritePara(string strFolderPath)
+        {
+            if (System.IO.Directory.Exists(strFolderPath) == false)//如果不存在就创建file文件夹
+            {
+                Directory.CreateDirectory(strFolderPath);
+            }
+            string strParaPath = strFolderPath + "\\" + m_Name + ".ini";
+
+            if (File.Exists(strParaPath) == false)
+            {
+                File.Create(strParaPath).Dispose();
+            }
+            string m_Section = "ImageDataCheck";
+
+            try
+            {
+                if (m_Section != "")
+                {
+                    IniOperate.Write(m_Section, "UseImageDataCheck", UseImageDataCheck.ToString(), strParaPath);
+                    IniOperate.Write(m_Section, "BaseImageX", BaseImageX.ToString(), strParaPath);
+                    IniOperate.Write(m_Section, "BaseImageY", BaseImageY.ToString(), strParaPath);
+                    IniOperate.Write(m_Section, "AllowMaxDis", AllowMaxDis.ToString(), strParaPath);
+                    
+
+                }
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+
+
+
+
+
+
+
+    }
+
+
+
+
+    public class ImageDataCheck
+    {
+
+        public string m_Name = "";
+
+
+
+        //需要保存
+        public bool UseImageDataCheck = false; //启用图像数据检查
+        public bool UseSaveOKImage = false;    //启用OK图像保存
+        public bool UseSaveNgImage = false;    //启用NG图像保存
+
+        public double BaseImageX = 0;   //基准图像X
+        public double BaseImageY = 0;   //基准图像Y
+        public double BaseImageR = 0;   //基准图像R
+
+        public double LimitDX = 0;   //上限X
+        public double LimitDY = 0;   //上限Y
+        public double LimitDR = 0;   //上限R
+
+
+
+
+
+        //过程数据不需要保存
+        public C_NpointPara Point;        //N点标定
+        public double ImageScale = 0.01;  //像素比例
+
+        public double OutDX = 0;         //物理偏差DX
+        public double OutDY = 0;         //物理偏差DY
+        public double OutDR = 0;         //物理偏差DR
+
+
+
+
+        public ImageDataCheck(string name)
+        {
+            m_Name = name;
+        }
+
+        public bool ImageResCheck(double CurIamgeX, double CurImageY, C_NpointPara Point)
+        {
+            try
+            {
+                if (!UseImageDataCheck) return true;
+
+                double CurWX = 0, CurWY = 0;
+                double BaseWX = 0, BaseWY = 0;
+
+                C_HomeMat.CoodTransForm(CurIamgeX, CurImageY, Point.ReusltData.ToArray(), 6, out CurWX, out CurWY);
+                C_HomeMat.CoodTransForm(BaseImageX, BaseImageY, Point.ReusltData.ToArray(), 6, out BaseWX, out BaseWY);
+
+                OutDX = CurWX - BaseWX;
+                OutDY = CurWY - BaseWY;
+                if (Math.Abs(OutDX) > LimitDX || Math.Abs(OutDY) > LimitDY)
+                {
+                    return false;
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                return false;
+            }
+        }
+
+        public bool ImageResCheck(double CurIamgeX, double CurImageY, double ImageScale)
+        {
+            try
+            {
+                if (!UseImageDataCheck) return true;
+
+                double CurWX = 0, CurWY = 0;
+                double BaseWX = 0, BaseWY = 0;
+
+          
+                OutDX = (CurIamgeX - BaseImageX) * ImageScale;
+                OutDY = (CurImageY - BaseImageY) * ImageScale;
+
+                if (Math.Abs(OutDX) > LimitDX || Math.Abs(OutDY) > LimitDY)
+                {
+                    return false;
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                return false;
+            }
+
+
+        }
+
+        public bool ResultIsOK(bool Result, ResutAlgo Rusult, int index)
+        {
+
+            try
+            {
+                ////计算DX,DY
+                Rusult.ResultDX[index] = OutDX;
+                Rusult.ResultDY[index] = OutDY;
+                if (!Result)
+                {
+                    Rusult.AlgoOK = false;
+                    Rusult.AlgoDone = true;
+                    Rusult.ResultString[index] += "精度NG";
+                    return false;
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                return false;
+            }
+        }
+
+
+
+
+        public bool ReadPara(string strFolderPath)
+        {
+            string strParaPath = strFolderPath + "\\" + m_Name + ".ini";
+            string m_Section = "ImageDataCheck";
+            try
+            {
+                UseImageDataCheck = IniOperate.Read_bool(m_Section, "UseImageDataCheck", strParaPath);
+
+                BaseImageX = IniOperate.Read_double(m_Section, "BaseImageX", strParaPath);
+                BaseImageY = IniOperate.Read_double(m_Section, "BaseImageY", strParaPath);
+                AllowMaxDis = IniOperate.Read_double(m_Section, "AllowMaxDis", strParaPath);
+
+                return true;   //不使用
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public bool WritePara(string strFolderPath)
+        {
+            if (System.IO.Directory.Exists(strFolderPath) == false)//如果不存在就创建file文件夹
+            {
+                Directory.CreateDirectory(strFolderPath);
+            }
+            string strParaPath = strFolderPath + "\\" + m_Name + ".ini";
+
+            if (File.Exists(strParaPath) == false)
+            {
+                File.Create(strParaPath).Dispose();
+            }
+            string m_Section = "ImageDataCheck";
+
+            try
+            {
+                if (m_Section != "")
+                {
+                    IniOperate.Write(m_Section, "UseImageDataCheck", UseImageDataCheck.ToString(), strParaPath);
+                    IniOperate.Write(m_Section, "BaseImageX", BaseImageX.ToString(), strParaPath);
+                    IniOperate.Write(m_Section, "BaseImageY", BaseImageY.ToString(), strParaPath);
+                    IniOperate.Write(m_Section, "AllowMaxDis", AllowMaxDis.ToString(), strParaPath);
+
+
+                }
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+
+
+
+
+
+
+
+    }
+
+
+
+
+}
