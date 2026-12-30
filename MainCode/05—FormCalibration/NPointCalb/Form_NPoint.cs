@@ -545,7 +545,7 @@ namespace AttachMachine
         public void ShowAllVisionParaToUI(C_NpointPara[] npointParas_arry)
         {
             NpointParasArry = npointParas_arry;
-            //ShowCamParaToUI();
+            //ShowCamParaToUi();
             //ShowModelMatchParaToUI();
             //ShowMetroCirclePara();
         }

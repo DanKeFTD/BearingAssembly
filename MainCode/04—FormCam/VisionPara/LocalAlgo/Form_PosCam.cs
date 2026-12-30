@@ -819,7 +819,7 @@ namespace AttachMachine
 
         public void GetAllParaFromUI()
         {
-            GetCamParaFromUI();
+            GetCamParaFromUi();
             GetModelMatchParaFromUI();
             GetMetroCirclePara();
 
@@ -837,7 +837,7 @@ namespace AttachMachine
         }
         public void ShowAllVisionParaToUI()
         {
-            ShowCamParaToUI();
+            ShowCamParaToUi();
             ShowModelMatchParaToUI();
             ShowMetroCirclePara();
 
@@ -1002,12 +1002,12 @@ namespace AttachMachine
         }
 
 
-        public void GetCamParaFromUI()
+        public void GetCamParaFromUi()
         {
             m_CamPara.ExpourseTime = iIn_ExpTime.Value;
             m_CamPara.Gain = iIn_Gain.Value;
         }
-        public void ShowCamParaToUI()
+        public void ShowCamParaToUi()
         {
             try
             {

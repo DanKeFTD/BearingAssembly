@@ -1028,7 +1028,7 @@ namespace AttachMachine
     
         public void ShowAllVisionParaToUI()
         {
-            //ShowCamParaToUI();
+            //ShowCamParaToUi();
             //ShowModelMatchParaToUI();
             //ShowMetroCirclePara();
         }
@@ -1037,7 +1037,7 @@ namespace AttachMachine
         public void ShowAllVisionParaToUI(C_RotateCenter[] npointParas_arry)
         {
             RotateParaArry = npointParas_arry;
-            //ShowCamParaToUI();
+            //ShowCamParaToUi();
             //ShowModelMatchParaToUI();
             //ShowMetroCirclePara();
             ShowGridParaToUI();

@@ -352,7 +352,7 @@ namespace AttachMachine
             //GetCamParaFromUi();
         }
         public void ShowAllVisionParaToUI() {
-            //ShowCamParaToUI();
+            //ShowCamParaToUi();
         }
 
 
